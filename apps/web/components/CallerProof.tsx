@@ -1,3 +1,4 @@
+import { shortAddress } from "@kese/shared/format";
 import type { ReactNode, RefObject } from "react";
 import type { ApiState, ProofDTO } from "@/lib/types";
 import { ago, callerStats, formatMon, sameCaller, type CallerStats } from "@/lib/view";
@@ -47,6 +48,7 @@ export function CallerProof({ chainId, addresses, proof, proofError, puppetHomeR
         now={now}
       />
       <div className="kukla-home" ref={puppetHomeRef} aria-hidden="true" />
+      <small className="puppet-label">Bekçi · ayrı test adresi {shortAddress(addresses.bekci)} · Sürükle</small>
       <CallerRow
         icon={<LanternIcon />}
         title="Bekçi"

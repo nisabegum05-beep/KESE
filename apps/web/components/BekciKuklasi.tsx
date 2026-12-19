@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { MemberName } from "@kese/shared/members";
 import { TxLink } from "./TxLink";
 
@@ -11,8 +11,8 @@ import { TxLink } from "./TxLink";
  * - It walks to a card only when a Yardım receipt signed by the keeper address is read (no timers).
  */
 
-const W = 96;
-const H = 160;
+const W = 126;
+const H = 168;
 
 export interface KeeperRescue {
   key: string;
@@ -280,56 +280,38 @@ export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, sp
   );
 }
 
-/** Original watchman figure: translucent "painted leather", thick contour, punched holes, lantern, control rod. */
 export function PuppetSvg() {
-  const holes = [
-    [50, 82], [58, 80], [66, 82], [48, 92], [70, 92], [52, 112], [60, 114], [68, 112], [46, 140], [76, 140],
-  ];
+  const id = useId();
   return (
-    <svg viewBox="0 0 120 200" width={W} height={H} aria-hidden="true" className="kukla-svg">
+    <svg viewBox="0 0 130 178" width="126" height="168" className="kukla-svg" aria-hidden="true">
       <defs>
-        <radialGradient id="halo" cx="50%" cy="45%" r="55%">
-          <stop offset="0%" stopColor="#ffd98a" stopOpacity="0.75" />
-          <stop offset="70%" stopColor="#ffc46b" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#ffc46b" stopOpacity="0" />
-        </radialGradient>
+        <radialGradient id={id+"halo"}><stop stopColor="#ffce76" stopOpacity=".66"/><stop offset="1" stopColor="#ffce76" stopOpacity="0"/></radialGradient>
+        <pattern id={id+"coat"} width="13" height="16" patternUnits="userSpaceOnUse">
+          <rect width="13" height="16" fill="#a53631"/><path d="m6 2 2.5 3L6 8 3.5 5Z" fill="#eac388"/><circle cx="12" cy="13" r=".8" fill="#efcba1"/>
+        </pattern>
       </defs>
-      <ellipse cx="60" cy="96" rx="58" ry="92" fill="url(#halo)" className="kukla-halo" />
-      {/* control rod */}
-      <path d="M54 118L44 200" stroke="#7a4a22" strokeWidth="3.2" strokeLinecap="round" />
-      <g className="k-body" stroke="#2b1a12" strokeWidth="2.6" strokeLinejoin="round">
-        {/* trousers */}
-        <path d="M40 120q-6 28 2 52h16q2-20 4-36q4 18 6 36h16q6-28-6-52z" fill="rgba(31,42,68,0.72)" />
-        <path d="M38 172h22l6-5M64 172h22l6-6" fill="none" />
-        {/* tunic */}
-        <path d="M42 70q-10 26-4 54h42q6-28-4-54q-17-9-34 0z" fill="rgba(168,50,42,0.74)" />
-        <rect x="39" y="99" width="42" height="7" rx="2" fill="rgba(200,155,44,0.85)" />
-        {holes.map(([x, y]) => (
-          <circle key={`${x}-${y}`} cx={x} cy={y} r="1.8" fill="#f6eedf" stroke="none" />
-        ))}
-        {/* resting arm */}
-        <path d="M44 76q-10 16-6 34" fill="none" strokeWidth="7" stroke="rgba(168,50,42,0.9)" />
-      </g>
-      <g className="k-head" stroke="#2b1a12" strokeWidth="2.6" strokeLinejoin="round">
-        <path d="M48 46q0-16 14-16q14 2 12 18q4 2 2 6q-4 1-6-1q-4 10-14 8q-8-3-8-15z" fill="rgba(232,190,140,0.88)" />
-        <circle cx="66" cy="45" r="1.6" fill="#2b1a12" stroke="none" />
-        <path d="M60 56q6 3 12-1" fill="none" />
-        <path d="M50 58q4 10 12 8" fill="rgba(43,26,18,0.55)" />
-        {/* tall felt cap */}
-        <path d="M46 36q14-6 30 0l-8-30q-8 4-14 0z" fill="rgba(94,125,58,0.8)" />
-        <path d="M46 36q14-6 30 0" fill="none" strokeWidth="4" stroke="rgba(200,155,44,0.95)" />
-        <circle cx="61" cy="18" r="1.6" fill="#f6eedf" stroke="none" />
-      </g>
-      <g className="k-arm" stroke="#2b1a12" strokeWidth="2.6" strokeLinejoin="round">
-        <path d="M74 76q14 6 22 18" fill="none" strokeWidth="8" stroke="rgba(168,50,42,0.9)" />
-        <path d="M74 76q14 6 22 18" fill="none" strokeWidth="1.2" />
-        <circle cx="97" cy="95" r="4" fill="rgba(232,190,140,0.9)" />
-        <g className="k-lantern">
-          <path d="M97 99v6" fill="none" />
-          <path d="M90 105h14l-2 4H92z" fill="rgba(31,42,68,0.85)" />
-          <rect x="91" y="109" width="12" height="16" rx="2" fill="rgba(255,214,120,0.85)" />
-          <path d="M97 113q3 4 0 8q-3-4 0-8z" fill="#b8652f" stroke="none" />
-          <path d="M90 125h14l-2 4H92z" fill="rgba(31,42,68,0.85)" />
+      <ellipse cx="63" cy="94" rx="64" ry="83" fill={`url(#${id}halo)`}/>
+      <g stroke="#503828" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+        <g className="k-body">
+          <path d="M41 117q-19 20-10 34l10 12 12-1 7-18 8 17 15-1q18-20 1-43z" fill="#386383"/>
+          <path d="m43 135-5 14m33-16 6 17" fill="none" stroke="#7696a1"/>
+          <path d="M41 160q-7 2-17 3 0 10 27 4l3-7zm26 0 4 9q25 3 27-7-12 3-16-4z" fill="#734837"/>
+          <path d="M43 65q13-7 27-1l10 33 14 41q-12 8-26-2l-10-34-7 35q-19 13-32 1l16-43z" fill={`url(#${id}coat)`}/>
+          <path d="m48 67 10 29 8-30m-30 34q17 5 39-2l-1 7q-18 5-40 1z" fill="#d2a151"/>
+          <path d="M40 76q-13 8-15 27l9 6 12-26" fill={`url(#${id}coat)`}/>
+          <path d="M28 103q-3 10 1 14 4 4 6-2l1-7" fill="#efb786"/>
+        </g>
+        <g className="k-head">
+          <path d="M40 35q-2 20 9 29 12 9 23-1l3-8q11-1 8-6l-7-5-1-9z" fill="#ecc197"/>
+          <path d="M57 54q6 4 12-3 4 4 9 2-3 7-10 2-9 9-15 0l1-4z" fill="#433329"/>
+          <path d="M64 43q4-4 8-2m-5 18q3 2 5-1" fill="none"/><circle cx="69" cy="45" r="1.5"/>
+          <path d="M33 37Q19 20 34 12q1-9 17-9 16-3 24 7 12 7 8 20l-7 10q-20-5-36 3z" fill="#558064"/>
+          <path d="M32 16q17 16 48 15M39 9q16 17 42 16M29 24q18 14 37 13" fill="none" stroke="#efe7cb" strokeWidth="3"/>
+        </g>
+        <g className="k-arm">
+          <path d="M70 68q10 0 17 11l13-14 7 7-15 23q-8 6-23-13z" fill={`url(#${id}coat)`}/>
+          <path d="m99 65 2-9q1-4 4-1l1 5 4-12q2-3 4 0l-2 9 5-8q3-2 4 1l-5 10 5-5q3-1 3 2l-7 10-10 6z" fill="#efb786"/>
+          <circle cx="74" cy="75" r="2" fill="#e4bb72"/>
         </g>
       </g>
     </svg>

@@ -371,3 +371,9 @@ h1, h2, h3 { font-family: var(--font-serif), Georgia, serif; margin: 0; }
 .intro-pouch h2 { font: bold 30px Georgia,serif; margin:0; }
 .intro-pouch p { line-height:1.45; }
 @media(max-width:560px){.intro-scene>.kukla-svg{width:48px;flex:none}.intro-pouch{padding:16px;font-size:14px}}
+.kukla-home { height:168px; }
+.puppet-label { text-align:center; color:var(--ink-2); }
+.page > .kukla-layer { margin:0; }
+.kukla .k-arm { transform-origin:74px 75px; }
+@media(prefers-reduced-motion:no-preference){.kukla:not(.dragging) .k-body{transform-origin:58px 157px;animation:puppet-lean 2.8s ease-in-out infinite alternate}}
+@keyframes puppet-lean { from{transform:rotate(-1deg)} to{transform:rotate(1deg)} }
