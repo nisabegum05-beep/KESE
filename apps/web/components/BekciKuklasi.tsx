@@ -1,16 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { MemberName } from "@kese/shared/members";
 import type { Notice } from "@/hooks/useNarration";
 import { TxLink } from "./TxLink";
-
-/**
- * Keeper puppet in the Anatolian shadow-theatre style (an original "Bekçi" figure, not Karagöz or Hacivat).
- * - Dragging is purely visual: it never sends a transaction and never passes anything to kurtar().
- * - Dropped on a member card, it speaks that member's real tara() decision (text built by puppetSpeech).
- * - It walks to a card only when a Yardım receipt signed by the keeper address is read (no timers).
- */
 
 const W = 126;
 const H = 168;
@@ -27,248 +20,121 @@ interface Props {
 }
 
 type Pos = { x: number; y: number };
-type Bubble = { text: string; txHash?: string; closable: boolean } | null;
-
-function rectIn(el: Element, container: HTMLElement): DOMRect {
+function rectIn(el: Element, container: HTMLElement) {
   const r = el.getBoundingClientRect();
   const c = container.getBoundingClientRect();
-  return new DOMRect(r.left - c.left, r.top - c.top, r.width, r.height);
+  return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height };
 }
 
 export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, speech, notice, onNext }: Props) {
-  const el = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<Pos | null>(null);
-  const [atHome, setAtHome] = useState(true);
-  const [dragging, setDragging] = useState(false);
-  const [raised, setRaised] = useState(false);
-  const [bubble, setBubble] = useState<Bubble>(null);
+  const [home, setHome] = useState<Pos | null>(null);
+  const [inspect, setInspect] = useState<MemberName | null>(null);
+  const [dragPos, setDragPos] = useState<Pos | null>(null);
+  const [keyboard, setKeyboard] = useState<number | null>(null);
   const [reduced, setReduced] = useState(false);
-  const [kbIndex, setKbIndex] = useState<number | null>(null);
-  const drag = useRef<{ dx: number; dy: number } | null>(null);
-  const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [arrived, setArrived] = useState<string | null>(null);
+  const dragOffset = useRef<Pos | null>(null);
+  const watch = dragPos || inspect ? undefined : notice;
 
-  const home = useCallback((): Pos | null => {
-    const c = containerRef.current;
-    const h = homeRef.current;
-    if (!c || !h) return null;
-    const r = rectIn(h, c);
-    return { x: r.left + r.width / 2 - W / 2, y: r.top + r.height - H };
+  useLayoutEffect(() => {
+    const slot = homeRef.current;
+    const container = containerRef.current;
+    if (!slot || !container) return;
+    const measure = () => {
+      const r = rectIn(slot, container);
+      setHome({ x: r.x + (r.w-W)/2, y:r.y + r.h-H });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    observer.observe(container);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
   }, [containerRef, homeRef]);
 
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const on = () => setReduced(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    const mq = matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
   }, []);
 
-  // Stay at home across resizes and layout shifts while not moved. Runs after every render, because the
-  // home slot appears only after the first chain read; setPos is skipped when nothing changed.
-  useLayoutEffect(() => {
-    if (!atHome || dragging) return;
-    const h = home();
-    if (h && (!pos || Math.abs(h.x - pos.x) > 0.5 || Math.abs(h.y - pos.y) > 0.5)) setPos(h);
-  });
   useEffect(() => {
-    const place = () => {
-      if (atHome) setPos(home());
-    };
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [atHome, home]);
+    setArrived(null);
+    if (!watch) return;
+    const walk = reduced ? 0 : 800;
+    const arrival = setTimeout(() => setArrived(watch.key), walk);
+    const finish = setTimeout(onNext, walk + 4000);
+    return () => { clearTimeout(arrival); clearTimeout(finish); };
+  }, [watch, reduced, onNext]);
 
-  const cardSpot = (name: MemberName): Pos | null => {
-    const c = containerRef.current;
-    const card = c?.querySelector(`[data-member="${name}"]`);
-    if (!c || !card) return null;
-    const r = rectIn(card, c);
-    return { x: r.right - W - 12, y: r.top + r.height / 2 - H / 2 };
+  const close = () => {
+    if (inspect) setInspect(null);
+    else if (watch) onNext();
+    setKeyboard(null);
   };
-
-  /** Arc move with the Web Animations API; instant when reduced motion is requested. */
-  const moveTo = useCallback(
-    (target: Pos, ms = 700) =>
-      new Promise<void>((resolve) => {
-        const node = el.current;
-        if (!node || !pos || reduced) {
-          setPos(target);
-          resolve();
-          return;
-        }
-        const dx = target.x - pos.x;
-        const dy = target.y - pos.y;
-        const anim = node.animate(
-          [
-            { transform: "translate(0px, 0px)" },
-            { transform: `translate(${dx / 2}px, ${dy / 2 - 70}px) rotate(-6deg)` },
-            { transform: `translate(${dx}px, ${dy}px)` },
-          ],
-          { duration: ms, easing: "ease-in-out", fill: "forwards" },
-        );
-        anim.onfinish = () => {
-          setPos(target);
-          requestAnimationFrame(() => anim.cancel());
-          resolve();
-        };
-      }),
-    [pos, reduced],
-  );
-
-  const goHome = useCallback(async () => {
-    setBubble(null);
-    setKbIndex(null);
-    const h = home();
-    if (h) await moveTo(h);
-    setAtHome(true);
-  }, [home, moveTo]);
-
-  const parkOn = useCallback(
-    async (name: MemberName) => {
-      const spot = cardSpot(name);
-      if (!spot) return;
-      setAtHome(false);
-      await moveTo(spot, 450);
-      setBubble({ text: speech(name), closable: true });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [moveTo, speech],
-  );
-
-  /* ───────── pointer drag (mouse and touch) ───────── */
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (reduced || !pos) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    if (returnTimer.current) clearTimeout(returnTimer.current);
-    drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
-    setDragging(true);
-    setAtHome(false);
-    setBubble(null);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!drag.current) return;
-    setPos({ x: e.clientX - drag.current.dx, y: e.clientY - drag.current.dy });
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    if (!drag.current) return;
-    drag.current = null;
-    setDragging(false);
-    const card = document
-      .elementsFromPoint(e.clientX, e.clientY)
-      .map((n) => n.closest<HTMLElement>("[data-member]"))
-      .find(Boolean);
-    const name = card?.dataset.member as MemberName | undefined;
-    if (name) void parkOn(name);
-    else returnTimer.current = setTimeout(() => void goHome(), 1000);
-  };
-
-  /* ───────── keyboard: arrows pick a card, Enter drops, Escape returns ───────── */
+  const container = containerRef.current;
+  const target = inspect ?? watch?.target;
+  const selector = target === "price" ? ".pos-price" : `[data-member="${target}"]`;
+  const node = target && container?.querySelector(selector);
+  const rect = node && container ? rectIn(node, container) : null;
+  const position = dragPos ?? (rect && !reduced
+    ? {x:rect.x + rect.w - W - 6, y:Math.max(0,rect.y + (rect.h-H)/2)}
+    : home);
+  const name = keyboard === null ? null : order[keyboard];
   useEffect(() => {
-    const c = containerRef.current;
-    c?.querySelectorAll(".kukla-target").forEach((n) => n.classList.remove("kukla-target"));
-    if (kbIndex === null) return;
-    c?.querySelector(`[data-member="${order[kbIndex]}"]`)?.classList.add("kukla-target");
-  }, [kbIndex, order, containerRef]);
+    const card = name && container?.querySelector(`[data-member="${name}"]`);
+    if (!card) return;
+    card.classList.add("kukla-target");
+    return () => card.classList.remove("kukla-target");
+  }, [name, container]);
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-      e.preventDefault();
-      setKbIndex((i) => (i === null ? 0 : (i + 1) % order.length));
-    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-      e.preventDefault();
-      setKbIndex((i) => (i === null ? order.length - 1 : (i - 1 + order.length) % order.length));
-    } else if (e.key === "Enter" && kbIndex !== null) {
-      e.preventDefault();
-      const name = order[kbIndex];
-      setKbIndex(null);
-      if (name) void parkOn(name);
-    } else if (e.key === "Escape") {
-      void goHome();
-    }
-  };
-
-  useEffect(() => {
-    if (!notice || dragging || bubble?.closable) return;
-    const container = containerRef.current;
-    const target = notice.target === "price"
-      ? container?.querySelector(".pos-price")
-      : container?.querySelector(`[data-member="${notice.target}"]`);
-    if (!container || !target) return;
-    const rect = rectIn(target, container);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!still) {
-      setAtHome(false);
-      setPos({ x: rect.right - W - 8, y: Math.max(0, rect.top + (rect.height - H) / 2) });
-    }
-    const show = setTimeout(() => {
-      setRaised(true);
-      setBubble({ text: notice.text, txHash: notice.txHash, closable:false });
-    }, still ? 0 : 800);
-    const finish = setTimeout(onNext, still ? 4000 : 4800);
-    return () => {
-      clearTimeout(show);
-      clearTimeout(finish);
-      setRaised(false);
-      setBubble(null);
-      setAtHome(true);
-    };
-  }, [notice, dragging, bubble?.closable === true, containerRef, onNext]);
-
-  if (!pos) return null;
-
+  if (!position) return null;
+  const bubble = inspect ? speech(inspect) : watch && arrived === watch.key ? watch.text : null;
+  const walking = watch && !reduced && arrived !== watch.key;
   return (
     <div className="kukla-layer" aria-live="polite">
-      <div
-        ref={el}
-        className={`kukla ${dragging ? "dragging" : ""} ${raised ? "raised" : ""} ${reduced ? "still" : ""}`}
-        style={{ left: pos.x, top: pos.y, width: W, height: H }}
-        tabIndex={0}
-        role="button"
-        aria-label="Bekçi kuklası. Ok tuşlarıyla bir üye kartı seçin, Enter ile bırakın, Escape ile geri gönderin. İşlem göndermez."
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onKeyDown={onKeyDown}
-      >
-        <PuppetSvg />
-      </div>
-
-      {bubble ? (
-        <div className="kukla-bubble" onClick={() => bubble.closable ? void goHome() : onNext()} style={{ left: Math.max(8, pos.x - 250), top: Math.max(8, pos.y - 8) }} role="status">
-          <span>{bubble.text}</span>
-          {bubble.txHash ? (
-            <>
-              {" "}
-              <TxLink chainId={chainId} hash={bubble.txHash} label="İşlem" compact />
-            </>
-          ) : null}
-          {!bubble.closable && <button className="bubble-close" aria-label="Sonraki olaya geç">›</button>}
-          {bubble.closable ? (
-            <button className="bubble-close" onClick={() => void goHome()} aria-label="Kuklayı yerine gönder">
-              ×
-            </button>
-          ) : null}
+      <div className={`kukla ${dragPos ? "dragging" : ""} ${walking ? "walking" : ""}`}
+        style={{left:position.x, top:position.y, width:W, height:H}} tabIndex={0} role="button"
+        aria-label="Bekçi. Üye kartına sürükle veya ok tuşlarıyla seçip Enter ile sor."
+        onKeyDown={e => {
+          if (e.key.startsWith("Arrow")) {
+            e.preventDefault();
+            const step = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
+            setKeyboard(i => i === null ? (step > 0 ? 0 : order.length-1) : (i+step+order.length)%order.length);
+          } else if (e.key === "Enter" && name) {
+            setInspect(name); setKeyboard(null);
+          } else if (e.key === "Escape") close();
+        }}
+        onPointerDown={e => {
+          if (!container || !e.isPrimary || e.button !== 0) return;
+          const r = rectIn(e.currentTarget, container);
+          dragOffset.current = {x:e.clientX-r.x, y:e.clientY-r.y};
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragPos({x:r.x,y:r.y}); setInspect(null);
+        }}
+        onPointerMove={e => {
+          const offset = dragOffset.current;
+          if (offset && e.isPrimary) setDragPos({x:e.clientX-offset.x,y:e.clientY-offset.y});
+        }}
+        onPointerCancel={() => {dragOffset.current=null; setDragPos(null);}}
+        onPointerUp={e => {
+          if (!e.isPrimary || !dragOffset.current) return;
+          const card = document.elementsFromPoint(e.clientX,e.clientY)
+            .map(n=>n.closest<HTMLElement>("[data-member]")).find(Boolean);
+          setInspect(order.find(n=>n === card?.dataset.member) ?? null);
+          dragOffset.current=null; setDragPos(null);
+        }}
+      ><PuppetSvg /></div>
+      {bubble && (
+        <div className="kukla-bubble" style={{left:Math.max(8,position.x-240),top:Math.max(8,position.y-6)}}
+          onClick={close} role="status">
+          {bubble}{" "}
+          {!inspect && watch && <TxLink chainId={chainId} hash={watch.txHash} compact label="İşlem" />}
+          <button className="bubble-close" aria-label={inspect ? "Yerine dön" : "Sonraki olaya geç"}>×</button>
         </div>
-      ) : null}
-
-      {reduced && atHome ? (
-        <select
-          className="kukla-ask"
-          style={{ left: pos.x - 30, top: pos.y + H + 4 }}
-          value=""
-          onChange={(e) => {
-            const name = e.target.value as MemberName;
-            if (name) setBubble({ text: speech(name), closable: true });
-          }}
-        >
-          <option value="">Bekçiye sor…</option>
-          {order.map((n) => (
-            <option key={n} value={n}>
-              {labels[n]}
-            </option>
-          ))}
-        </select>
-      ) : null}
+      )}
     </div>
   );
 }

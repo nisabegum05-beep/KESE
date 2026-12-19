@@ -382,3 +382,8 @@ h1, h2, h3 { font-family: var(--font-serif), Georgia, serif; margin: 0; }
   .kukla:has(+.kukla-bubble) .k-arm{transform:rotate(-4deg)}
 }
 .kukla-bubble { cursor:pointer; }
+@media(prefers-reduced-motion:no-preference){
+  .kukla.walking .kukla-svg { animation:kukla-step .26s ease-in-out 3; }
+  @keyframes kukla-step { 50% { transform:translateY(-5px) rotate(-2deg); } }
+}
+.kukla.dragging { transition:none; }
