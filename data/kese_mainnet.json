@@ -1,0 +1,198 @@
+{
+  "same_block": 127986932,
+  "chain": 143,
+  "pool": "0x80f00661b13cc5f6ccd3885be7b4c9c67545d585",
+  "blocks": [
+    127985700,
+    127991699
+  ],
+  "events": 79,
+  "wmon_stable": 46,
+  "addresses": 42,
+  "cases": [
+    {
+      "tx": "0xd3c59143cee0999e3a66e1a0d868ab95e7d0d991df6e5087419eb57b2921d84d",
+      "block": 127987032,
+      "logIndex": 425,
+      "utc": "2026-12-04T22:47:22+00:00",
+      "liquidated_USDC": 386.7905,
+      "observations": [
+        {
+          "block": 127986932,
+          "hf18": "1002397253452253170",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 31,
+          "debt_USDC": 773.580961,
+          "HF": 1.0023972534522532,
+          "model_R_USDC": 68.708055,
+          "model_outflow_USDC": 69.051595
+        },
+        {
+          "block": 127987031,
+          "hf18": "1002397243427001266",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 0,
+          "debt_USDC": 773.580999,
+          "HF": 1.0023972434270012,
+          "model_R_USDC": 68.708058,
+          "model_outflow_USDC": 69.051598
+        },
+        {
+          "block": 127986932,
+          "hf18": "1002397253452253170",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 31,
+          "debt_USDC": 773.580961,
+          "HF": 1.0023972534522532,
+          "model_R_USDC": 68.708055,
+          "model_outflow_USDC": 69.051595
+        }
+      ],
+      "account_suffix": "ad55e0c9"
+    },
+    {
+      "tx": "0xe492eb4f8e7c840544e2131f204e221e66b8d22e01afb8513dbe57e6c6d01d47",
+      "block": 127987185,
+      "logIndex": 71,
+      "utc": "2026-12-04T22:48:08+00:00",
+      "liquidated_USDC": 180.544672,
+      "observations": [
+        {
+          "block": 127987085,
+          "hf18": "1044954292416292187",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 30,
+          "debt_USDC": 361.125452,
+          "HF": 1.0449542924162922,
+          "model_R_USDC": 18.089103,
+          "model_outflow_USDC": 18.179548
+        },
+        {
+          "block": 127987184,
+          "hf18": "1000459452612990651",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 0,
+          "debt_USDC": 361.12547,
+          "HF": 1.0004594526129906,
+          "model_R_USDC": 32.69827,
+          "model_outflow_USDC": 32.861761
+        },
+        {
+          "block": 127986932,
+          "hf18": "1058000731593278886",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 77,
+          "debt_USDC": 361.125425,
+          "HF": 1.058000731593279,
+          "model_R_USDC": 0.0,
+          "model_outflow_USDC": 0.0
+        }
+      ],
+      "account_suffix": "e2e97f26"
+    },
+    {
+      "tx": "0xe9b34d9938634b9df2562c9dbf1e17b1b9a755ef6bd63e8c60b15c7e13e1d5c1",
+      "block": 127991082,
+      "logIndex": 547,
+      "utc": "2026-12-04T23:07:44+00:00",
+      "liquidated_USDC": 876.29938,
+      "observations": [
+        {
+          "block": 127990982,
+          "hf18": "1020508533565179813",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 30,
+          "debt_USDC": 1752.598677,
+          "HF": 1.0205085335651798,
+          "model_R_USDC": 126.665087,
+          "model_outflow_USDC": 127.298412
+        },
+        {
+          "block": 127991081,
+          "hf18": "1020508524187389225",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 0,
+          "debt_USDC": 1752.59876,
+          "HF": 1.0205085241873892,
+          "model_R_USDC": 126.665093,
+          "model_outflow_USDC": 127.298418
+        },
+        {
+          "block": 127986932,
+          "hf18": "1108943692994094064",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 1253,
+          "debt_USDC": 1752.595254,
+          "HF": 1.1089436929940941,
+          "model_R_USDC": 0.0,
+          "model_outflow_USDC": 0.0
+        }
+      ],
+      "account_suffix": "c90e09ac"
+    },
+    {
+      "tx": "0x4edf51d55dd36665c6376fb7285ce1e2ad172b5cd70d3f931b4f6ed689770b33",
+      "block": 127991483,
+      "logIndex": 279,
+      "utc": "2026-12-04T23:09:46+00:00",
+      "liquidated_USDC": 193.395664,
+      "observations": [
+        {
+          "block": 127991383,
+          "hf18": "1017898848332599219",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 31,
+          "debt_USDC": 386.79131,
+          "HF": 1.0178988483325992,
+          "model_R_USDC": 28.90386,
+          "model_outflow_USDC": 29.048379
+        },
+        {
+          "block": 127991482,
+          "hf18": "1017898857158005099",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 1,
+          "debt_USDC": 386.791328,
+          "HF": 1.0178988571580052,
+          "model_R_USDC": 28.903862,
+          "model_outflow_USDC": 29.048381
+        },
+        {
+          "block": 127986932,
+          "hf18": "1002397253452253170",
+          "debt_token": "0xb26fb5e35f6527d6f878f7784ea71774595b249c",
+          "LT_bps": 7500,
+          "bonus_bps": 1500,
+          "seconds_before": 1375,
+          "debt_USDC": 773.580961,
+          "HF": 1.0023972534522532,
+          "model_R_USDC": 68.708055,
+          "model_outflow_USDC": 69.051595
+        }
+      ],
+      "account_suffix": "ad55e0c9"
+    }
+  ]
+}
