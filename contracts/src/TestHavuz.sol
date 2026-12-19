@@ -18,7 +18,8 @@ contract TestHavuz is Ownable {
 
     mapping(address => uint256) public teminat; // aWMON wei
     mapping(address => uint256) public borc; // tUSD 6 ondalık
-    mapping(address => bool) public repayBozuk; // yalnız test: repay'i bilerek başarısız kılar
+    // yalnız test: 0 normal, 1 repay geri döner, 2 borcu eksik düşer, 3 teminatı azaltır
+    mapping(address => uint8) public hataModu;
 
     event PozisyonKuruldu(address indexed kullanici, uint256 teminatWei, uint256 borc6);
     event Geriodendi(address indexed odeyen, address indexed kullanici, uint256 tutar);
@@ -39,8 +40,8 @@ contract TestHavuz is Ownable {
         emit PozisyonKuruldu(kullanici, teminatWei, borc6);
     }
 
-    function repayBozukAyarla(address kullanici, bool bozuk) external onlyOwner {
-        repayBozuk[kullanici] = bozuk;
+    function hataModuAyarla(address kullanici, uint8 mod) external onlyOwner {
+        hataModu[kullanici] = mod;
     }
 
     /// @notice Aave arayüzüne benzer geri ödeme. Tokenı çağırandan çeker, kullanıcının borcunu azaltır.
@@ -49,12 +50,14 @@ contract TestHavuz is Ownable {
         returns (uint256)
     {
         if (asset != address(borcToken)) revert DesteklenmeyenVarlik();
-        if (repayBozuk[onBehalfOf]) revert BozukRepay();
+        uint8 mod = hataModu[onBehalfOf];
+        if (mod == 1) revert BozukRepay();
         uint256 b = borc[onBehalfOf];
         if (b == 0) revert SifirBorc();
         if (amount > b) revert FazlaOdeme();
         borcToken.safeTransferFrom(msg.sender, address(this), amount);
-        borc[onBehalfOf] = b - amount;
+        borc[onBehalfOf] = mod == 2 ? b - amount + 1 : b - amount;
+        if (mod == 3) teminat[onBehalfOf] -= 1;
         emit Geriodendi(msg.sender, onBehalfOf, amount);
         return amount;
     }

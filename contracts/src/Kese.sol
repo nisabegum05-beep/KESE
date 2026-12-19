@@ -91,6 +91,8 @@ contract Kese is ReentrancyGuard {
     address[] public uyeListesi;
     mapping(address => Uye) public uyeler;
     mapping(address => Kayit) public kayitlar;
+    mapping(address => uint256) public kayitNo; // üyenin son kaydının numarası
+    uint256 public kayitSayaci;
 
     event Katildi(address indexed uye, uint256 no);
     event GecmisTanimlandi(address indexed uye, uint256 kullanilan, uint256 yardimSayisi);
@@ -99,6 +101,7 @@ contract Kese is ReentrancyGuard {
     event Yardim(
         uint256 indexed tur,
         address indexed uye,
+        uint256 kayitNo,
         uint256 r,
         uint256 bahsis,
         uint256 hfOnce,
@@ -106,7 +109,8 @@ contract Kese is ReentrancyGuard {
         uint256 teminat,
         address cagiran
     );
-    event Atlandi(uint256 indexed tur, address indexed uye, uint8 sebep, uint256 hf, uint256 r);
+    /// @dev kasa: karar anındaki muhasebe kasası
+    event Atlandi(uint256 indexed tur, address indexed uye, uint8 sebep, uint256 hf, uint256 r, uint256 kasa);
     event TurBitti(uint256 indexed tur, uint256 basari, uint256 kasa);
     event BakiyeAcigi(uint256 bakiye, uint256 kasa);
     event Odendi(address indexed uye, address indexed odeyen, uint256 tutar, uint256 kasa);
@@ -254,7 +258,7 @@ contract Kese is ReentrancyGuard {
     }
 
     /// @notice kurtar()'ın şu an ne yapacağını, aynı kurallarla, havuzun başarılı olacağı varsayımıyla gösterir.
-    function onizle() public view returns (Karar[] memory kararlar, uint256 uygulanabilir) {
+    function tara() public view returns (Karar[] memory kararlar, uint256 uygulanabilir) {
         if (kurulumAcik || block.timestamp >= donemBitis) return (new Karar[](0), 0);
         if (token.balanceOf(address(this)) < kasa) return (new Karar[](0), 0);
         (address[] memory liste, uint256[] memory hfler) = _adaylar();
@@ -295,14 +299,14 @@ contract Kese is ReentrancyGuard {
             address u = liste[i];
             (Sebep s, uint256 r, uint256 bh, uint256 e) = _kontrol(u, hfler[i], kasa, acikRisk + kesinRisk);
             if (s != Sebep.YOK) {
-                emit Atlandi(t, u, uint8(s), hfler[i], r);
+                emit Atlandi(t, u, uint8(s), hfler[i], r, kasa);
                 continue;
             }
             try this.yardimUygula(u, r, bh, e, msg.sender) returns (uint256 hfSonra, uint256 tem) {
                 basari++;
-                emit Yardim(t, u, r, bh, hfler[i], hfSonra, tem, msg.sender);
+                emit Yardim(t, u, kayitNo[u], r, bh, hfler[i], hfSonra, tem, msg.sender);
             } catch {
-                emit Atlandi(t, u, uint8(Sebep.HAVUZ_HATA), hfler[i], r);
+                emit Atlandi(t, u, uint8(Sebep.HAVUZ_HATA), hfler[i], r, kasa);
             }
         }
         emit TurBitti(t, basari, kasa);
@@ -324,6 +328,7 @@ contract Kese is ReentrancyGuard {
         kayitlar[u] = Kayit({r: uint128(r), bahsis: uint128(bh), e: uint128(e), vade: uint64(block.timestamp + VADE), acik: true});
         acikRisk += e;
         acikSayisi++;
+        kayitNo[u] = ++kayitSayaci;
 
         token.forceApprove(address(havuz), r);
         havuz.repay(address(token), r, 2, u);
@@ -355,7 +360,7 @@ contract Kese is ReentrancyGuard {
     }
 
     /// @notice Vadesi geçen kaydı herkes kapatabilir. Kayıp bir defa yazılır; kasa tekrar azaltılmaz.
-    function vadeKapat(address uye) external nonReentrant {
+    function vadeDoldur(address uye) external nonReentrant {
         Kayit storage k = kayitlar[uye];
         if (!k.acik) revert KayitYok();
         if (block.timestamp <= k.vade) revert VadeDolmadi();
@@ -388,7 +393,7 @@ contract Kese is ReentrancyGuard {
         emit Hesaplasma(kasa, hakSahibi, pay, artik);
     }
 
-    function cek() external nonReentrant {
+    function payCek() external nonReentrant {
         if (!hesaplasildi) revert HesaplasmaYok();
         Uye storage m = uyeler[msg.sender];
         if (m.no == 0) revert UyeDegil();

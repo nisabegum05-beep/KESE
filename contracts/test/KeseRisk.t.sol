@@ -13,7 +13,7 @@ contract KeseRiskTest is KeseTemel {
     uint256 constant TEM_1000_104 = 138666666667e10; // 1.000 borç, fiyat 1,00 → HF 1,04
 
     function _sebep(address u) internal view returns (uint8) {
-        (Kese.Karar[] memory k,) = kese.onizle();
+        (Kese.Karar[] memory k,) = kese.tara();
         for (uint256 i; i < k.length; i++) {
             if (k[i].uye == u) return k[i].sebep;
         }
@@ -68,7 +68,7 @@ contract KeseRiskTest is KeseTemel {
         _ucYeni(TEM_103);
         kese.kurtar();
         vm.warp(uint256(_vade(ayse)) + 1);
-        kese.vadeKapat(ayse);
+        kese.vadeDoldur(ayse);
         assertEq(kese.acikRisk(), 0);
         assertEq(kese.kesinRisk(), 26.63e6);
         oracle.tazele();
@@ -86,7 +86,7 @@ contract KeseRiskTest is KeseTemel {
     function test_Hf105TamSinirIslemYok() public {
         _tekUye(1400e18);
         assertEq(havuz.saglik(ayse), 1.05e18);
-        (Kese.Karar[] memory k, uint256 u) = kese.onizle();
+        (Kese.Karar[] memory k, uint256 u) = kese.tara();
         assertEq(k.length, 0);
         assertEq(u, 0);
         assertEq(kese.kurtar(), 0);
@@ -132,7 +132,7 @@ contract KeseRiskTest is KeseTemel {
         }
         kese.kurulumuKapat();
         assertEq(havuz.saglik(uye4), 1.04e18);
-        (Kese.Karar[] memory k, uint256 uyg) = kese.onizle();
+        (Kese.Karar[] memory k, uint256 uyg) = kese.tara();
         assertEq(uyg, 3);
         assertEq(k[3].sebep, uint8(Kese.Sebep.TUR_DOLU));
         assertEq(kese.kurtar(), 3);
@@ -186,7 +186,7 @@ contract KeseRiskTest is KeseTemel {
         vm.expectRevert(Kese.DonemSurmekte.selector);
         kese.hesaplas();
         vm.warp(uint256(_vade(ayse)) + 1);
-        kese.vadeKapat(ayse);
+        kese.vadeDoldur(ayse);
         vm.warp(kese.donemBitis());
         kese.hesaplas();
         assertEq(kese.hakSahibi(), 2);
@@ -197,17 +197,17 @@ contract KeseRiskTest is KeseTemel {
 
         uint256 snap = vm.snapshotState();
         vm.prank(zeynep);
-        kese.cek();
+        kese.payCek();
         vm.prank(mehmet);
-        kese.cek();
+        kese.payCek();
         uint256 z1 = tusd.balanceOf(zeynep);
         uint256 m1 = tusd.balanceOf(mehmet);
 
         vm.revertToState(snap);
         vm.prank(mehmet);
-        kese.cek();
+        kese.payCek();
         vm.prank(zeynep);
-        kese.cek();
+        kese.payCek();
         assertEq(tusd.balanceOf(zeynep), z1, "sira tutari degistirmez");
         assertEq(tusd.balanceOf(mehmet), m1);
         assertEq(z1, 86.685e6);
@@ -215,24 +215,24 @@ contract KeseRiskTest is KeseTemel {
 
         vm.prank(zeynep);
         vm.expectRevert(Kese.CekimYok.selector);
-        kese.cek();
+        kese.payCek();
         vm.prank(ayse);
         vm.expectRevert(Kese.CekimYok.selector);
-        kese.cek();
+        kese.payCek();
     }
 
     function test_Iki108TemerrutTekKisi8292() public {
         _ucYeni(TEM_104);
         kese.kurtar();
         vm.warp(uint256(_vade(ayse)) + 1);
-        kese.vadeKapat(ayse);
-        kese.vadeKapat(zeynep);
+        kese.vadeDoldur(ayse);
+        kese.vadeDoldur(zeynep);
         vm.warp(kese.donemBitis());
         kese.hesaplas();
         assertEq(kese.hakSahibi(), 1);
         assertEq(kese.pay(), 82.92e6);
         vm.prank(mehmet);
-        kese.cek();
+        kese.payCek();
         assertEq(tusd.balanceOf(mehmet), 82.92e6);
     }
 
@@ -241,7 +241,7 @@ contract KeseRiskTest is KeseTemel {
         // tek üye: 1000 borç, HF 1,04 → R 54,545455
         assertEq(kese.kurtar(), 1);
         vm.warp(uint256(_vade(ayse)) + 1);
-        kese.vadeKapat(ayse);
+        kese.vadeDoldur(ayse);
         vm.warp(kese.donemBitis());
         kese.hesaplas();
         assertEq(kese.hakSahibi(), 0);
@@ -263,9 +263,9 @@ contract KeseRiskTest is KeseTemel {
         assertEq(kese.pay(), 100136363);
         assertEq(kese.artik(), 1);
         vm.prank(ayse);
-        kese.cek();
+        kese.payCek();
         vm.prank(zeynep);
-        kese.cek();
+        kese.payCek();
         assertEq(kese.kasa(), 1, "artik ayri kalir");
     }
 
@@ -273,6 +273,6 @@ contract KeseRiskTest is KeseTemel {
         _ucYeni(TEM_104);
         vm.prank(ayse);
         vm.expectRevert(Kese.HesaplasmaYok.selector);
-        kese.cek();
+        kese.payCek();
     }
 }

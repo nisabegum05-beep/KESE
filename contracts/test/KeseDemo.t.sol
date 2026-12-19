@@ -9,8 +9,8 @@ import {TestOracle} from "../src/TestOracle.sol";
 
 /// Bölüm 5 ana senaryosu ve çağırana bağımsızlık testleri.
 contract KeseDemoTest is KeseTemel {
-    bytes32 constant YARDIM_SIG = keccak256("Yardim(uint256,address,uint256,uint256,uint256,uint256,uint256,address)");
-    bytes32 constant ATLANDI_SIG = keccak256("Atlandi(uint256,address,uint8,uint256,uint256)");
+    bytes32 constant YARDIM_SIG = keccak256("Yardim(uint256,address,uint256,uint256,uint256,uint256,uint256,uint256,address)");
+    bytes32 constant ATLANDI_SIG = keccak256("Atlandi(uint256,address,uint8,uint256,uint256,uint256)");
 
     function setUp() public {
         _demoKur();
@@ -22,7 +22,7 @@ contract KeseDemoTest is KeseTemel {
 
     function test_SaglikDegerleri() public {
         assertGe(havuz.saglik(ayse), 1.05e18, "fiyat 1,00 iken pencere disinda");
-        (Kese.Karar[] memory k0, uint256 u0) = kese.onizle();
+        (Kese.Karar[] memory k0, uint256 u0) = kese.tara();
         assertEq(k0.length, 0);
         assertEq(u0, 0);
         _fiyatDusur();
@@ -75,7 +75,7 @@ contract KeseDemoTest is KeseTemel {
         assertEq(kese.kasa(), 230.10e6, "kasa 230,10");
 
         // 2. tur: bekçi
-        (Kese.Karar[] memory k, uint256 uyg) = kese.onizle();
+        (Kese.Karar[] memory k, uint256 uyg) = kese.tara();
         assertEq(uyg, 1);
         assertEq(k[0].uye, ayse);
         vm.recordLogs();
@@ -93,7 +93,7 @@ contract KeseDemoTest is KeseTemel {
         assertEq(havuz.teminat(mehmet), temM);
 
         // Uygulanabilir yardım kalmadı
-        (, uyg) = kese.onizle();
+        (, uyg) = kese.tara();
         assertEq(uyg, 0);
 
         // Herkes öderse 301,20
@@ -106,7 +106,7 @@ contract KeseDemoTest is KeseTemel {
 
     function test_OnizleSirasi() public {
         _fiyatDusur();
-        (Kese.Karar[] memory k, uint256 uyg) = kese.onizle();
+        (Kese.Karar[] memory k, uint256 uyg) = kese.tara();
         assertEq(k.length, 3);
         assertEq(uyg, 2);
         assertEq(k[0].uye, zeynep);
@@ -150,7 +150,7 @@ contract KeseDemoTest is KeseTemel {
 
     function test_BasarisizRepayGeriAlinir() public {
         _fiyatDusur();
-        havuz.repayBozukAyarla(zeynep, true);
+        havuz.hataModuAyarla(zeynep, 1);
         vm.recordLogs();
         vm.prank(cagiranA);
         // Zeynep atlanınca kasa 209,55 kalır; 150 eşiğinin üstünde olduğu için Ayşe de sıraya girer.
@@ -215,7 +215,7 @@ contract KeseDemoTest is KeseTemel {
         uint64 v = _vade(zeynep);
         vm.warp(v);
         vm.expectRevert(Kese.VadeDolmadi.selector);
-        kese.vadeKapat(zeynep);
+        kese.vadeDoldur(zeynep);
         _ode(zeynep); // tam 604800. saniye dahil
         assertFalse(_acik(zeynep));
 
@@ -229,12 +229,12 @@ contract KeseDemoTest is KeseTemel {
 
         uint256 kasaOnce = kese.kasa();
         vm.prank(cagiranA);
-        kese.vadeKapat(mehmet);
+        kese.vadeDoldur(mehmet);
         assertFalse(_aktif(mehmet));
         assertEq(kese.toplamKayip(), 90.45e6);
         assertEq(kese.kasa(), kasaOnce, "kasa tekrar azalmaz");
         vm.expectRevert(Kese.KayitYok.selector);
-        kese.vadeKapat(mehmet);
+        kese.vadeDoldur(mehmet);
         assertEq(kese.toplamKayip(), 90.45e6, "kayip bir defa");
     }
 
@@ -242,13 +242,13 @@ contract KeseDemoTest is KeseTemel {
         _fiyatDusur();
         kese.kurtar();
         vm.warp(uint256(_vade(zeynep)) + 1);
-        kese.vadeKapat(zeynep);
-        kese.vadeKapat(mehmet);
+        kese.vadeDoldur(zeynep);
+        kese.vadeDoldur(mehmet);
         assertEq(kese.K0(), 300e6);
         assertEq(kese.kasa(), 139.20e6);
         assertEq(kese.toplamKayip(), 160.80e6);
         oracle.tazele();
-        (Kese.Karar[] memory k, uint256 uyg) = kese.onizle();
+        (Kese.Karar[] memory k, uint256 uyg) = kese.tara();
         assertEq(uyg, 0);
         assertEq(k.length, 1);
         assertEq(k[0].uye, ayse);
@@ -273,7 +273,7 @@ contract KeseDemoTest is KeseTemel {
     function _yardimVar(Vm.Log[] memory logs, address u, uint256 r, uint256 bh) internal pure {
         for (uint256 i; i < logs.length; i++) {
             if (logs[i].topics[0] == YARDIM_SIG && address(uint160(uint256(logs[i].topics[2]))) == u) {
-                (uint256 rr, uint256 bb,,,,) = abi.decode(logs[i].data, (uint256, uint256, uint256, uint256, uint256, address));
+                (, uint256 rr, uint256 bb,,,,) = abi.decode(logs[i].data, (uint256, uint256, uint256, uint256, uint256, uint256, address));
                 assertEq(rr, r, "R");
                 assertEq(bb, bh, "bahsis");
                 return;
@@ -285,7 +285,7 @@ contract KeseDemoTest is KeseTemel {
     function _atlandiVar(Vm.Log[] memory logs, address u, uint8 sebep) internal pure {
         for (uint256 i; i < logs.length; i++) {
             if (logs[i].topics[0] == ATLANDI_SIG && address(uint160(uint256(logs[i].topics[2]))) == u) {
-                (uint8 s,,) = abi.decode(logs[i].data, (uint8, uint256, uint256));
+                (uint8 s,,,) = abi.decode(logs[i].data, (uint8, uint256, uint256, uint256));
                 assertEq(s, sebep, "sebep");
                 return;
             }
