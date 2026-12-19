@@ -281,7 +281,7 @@ export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, sp
 }
 
 /** Original watchman figure: translucent "painted leather", thick contour, punched holes, lantern, control rod. */
-function PuppetSvg() {
+export function PuppetSvg() {
   const holes = [
     [50, 82], [58, 80], [66, 82], [48, 92], [70, 92], [52, 112], [60, 114], [68, 112], [46, 140], [76, 140],
   ];

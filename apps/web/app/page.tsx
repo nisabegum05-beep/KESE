@@ -1,3 +1,4 @@
+import { KeseIntro } from "@/components/KeseIntro";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseFixed, requiredPrincipal } from "@kese/shared/math";
@@ -35,5 +36,5 @@ function loadHistory(): HistoryExample {
 }
 
 export default function Page() {
-  return <Dashboard history={loadHistory()} />;
+  return <><Dashboard history={loadHistory()} /><KeseIntro /></>;
 }

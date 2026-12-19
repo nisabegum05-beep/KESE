@@ -53,6 +53,7 @@ export function TopBar({ chainId, kese, s, now, connectionLost, busy, onRetry, o
       </div>
 
       <div className="topbar-end">
+        <button className="linkbtn" onClick={() => document.querySelector<HTMLDialogElement>("#kese-intro")?.showModal()}>KESE nedir?</button>
         {connectionLost ? (
           <button className="linkbtn warn" onClick={onRetry}>
             Bağlantı koptu · yeniden dene

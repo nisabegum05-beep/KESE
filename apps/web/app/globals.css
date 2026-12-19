@@ -363,3 +363,11 @@ h1, h2, h3 { font-family: var(--font-serif), Georgia, serif; margin: 0; }
 .event-strip .ring-title { font-size:11px; }
 .actions { justify-content:center; flex-wrap:nowrap; }
 .actions .btn.primary { flex:1.4; }
+#kese-intro { background:none; border:none; padding:18px; color:var(--ink); max-width:min(95vw,720px); }
+#kese-intro::backdrop { background:rgb(37 26 21 / 48%); }
+.intro-scene { display:flex; align-items:center; gap:12px; }
+.intro-pouch { position:relative; border:1px solid #85664d; border-top:7px double #9e733e; border-radius:12% 12% 17% 17% / 6% 6% 12% 12%; padding:24px 8%; background:#fff2d9; box-shadow:0 10px 25px #39250e29; cursor:pointer; }
+.intro-pouch::before { content:""; position:absolute; left:-10px; top:48%; width:18px; height:18px; background:#fff2d9; border:solid #85664d; border-width:0 0 1px 1px; transform:rotate(45deg); }
+.intro-pouch h2 { font: bold 30px Georgia,serif; margin:0; }
+.intro-pouch p { line-height:1.45; }
+@media(max-width:560px){.intro-scene>.kukla-svg{width:48px;flex:none}.intro-pouch{padding:16px;font-size:14px}}
