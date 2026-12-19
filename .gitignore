@@ -14,3 +14,6 @@ web/out/
 *.log
 .DS_Store
 contracts/deployments/31337.json
+__pycache__/
+contracts/broadcast/**/run-[0-9]*.json
+.vscode/
