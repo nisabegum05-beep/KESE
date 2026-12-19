@@ -2,10 +2,11 @@
 pragma solidity 0.8.24;
 
 import {Script, console} from "forge-std/Script.sol";
-import {TestToken} from "../src/TestToken.sol";
-import {TestOracle} from "../src/TestOracle.sol";
-import {TestHavuz} from "../src/TestHavuz.sol";
-import {Kese, IHavuz} from "../src/Kese.sol";
+import {TestToken} from "../src/mocks/TestToken.sol";
+import {TestOracle} from "../src/mocks/TestOracle.sol";
+import {TestHavuz} from "../src/mocks/TestHavuz.sol";
+import {Kese} from "../src/Kese.sol";
+import {ILendingPool} from "../src/interfaces/ILendingPool.sol";
 
 /// @notice Bölüm 5 demo sahnesini kurar: 4 sözleşme, 3 üye, Ayşe'nin geçmişi, kurulum kilidi.
 /// Üye anahtarları DEMO_PK'den türetilir (yalnız test). Çıktı: deployments/<chainId>.json
@@ -48,7 +49,7 @@ contract Sahne is Script {
         tusd = new TestToken();
         oracle = new TestOracle(100000000);
         havuz = new TestHavuz(tusd, oracle);
-        kese = new Kese(tusd, IHavuz(address(havuz)), block.timestamp + DONEM);
+        kese = new Kese(tusd, ILendingPool(address(havuz)), block.timestamp + DONEM);
         for (uint256 i; i < 3; i++) {
             havuz.pozisyonKur(uye[i], teminat[i], borc[i]);
             tusd.mint(uye[i], i == 2 ? 191e6 : 100e6); // Mehmet'e ayrıca 91 tUSD

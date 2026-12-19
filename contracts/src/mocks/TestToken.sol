@@ -4,7 +4,8 @@ pragma solidity 0.8.24;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
-/// @notice Yalnız test için 6 ondalıklı tUSD. Değeri yoktur. Sahibi basabilir.
+/// @title TestToken (tUSD)
+/// @notice Valueless 6-decimal test stablecoin for the testnet demo. Only the owner can mint.
 contract TestToken is ERC20, Ownable {
     constructor() ERC20("KESE Test USD", "tUSD") Ownable(msg.sender) {}
 

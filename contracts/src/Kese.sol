@@ -4,59 +4,58 @@ pragma solidity 0.8.24;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ILendingPool} from "./interfaces/ILendingPool.sol";
 
-interface IHavuz {
-    function teminat(address) external view returns (uint256);
-    function borc(address) external view returns (uint256);
-    function saglik(address) external view returns (uint256);
-    function repay(address asset, uint256 amount, uint256 rateMode, address onBehalfOf) external returns (uint256);
-}
-
-/// @title KESE — bir dönemlik ortak borç destek sandığı (yalnız test ağı deneyi)
-/// @notice Herkes kurtar() çağırabilir. Kimin hangi sırayla destek alacağını ve ortak risk bütçesinin
-/// yeterli olup olmadığını bu sözleşme belirler. Teminat yerinde kalır; sandık üyeden alacaklı olur.
-/// Sigorta veya garantili kurtarma değildir.
+/// @title KESE — a single-term mutual debt-support pool (testnet experiment)
+/// @notice Inspired by the Ahi solidarity chest. Anyone may call `kurtar()` (rescue). The contract itself
+///         decides who is helped, in which order, and whether the shared risk budget allows it. Collateral is
+///         never touched; the pool repays debt directly and becomes the member's creditor.
+///         This is not insurance and does not guarantee a rescue.
+/// @dev Public/external names are kept in Turkish to match the specification (KESE.md) and the deployed ABI:
+///      katil = join, kurtar = rescue, tara = preview, ode = repay, vadeDoldur = mark defaulted,
+///      hesaplas = settle, payCek = claim share. See packages/shared for the English adapter.
 contract Kese is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    // ---- Değişmez kurallar ----
-    uint256 public constant KATKI = 100e6; // üye başına bir defa 100 tUSD
-    uint256 public constant AZAMI_BORC = 2_000e6; // girişte ve yardımda
-    uint256 public constant TOPLAM_HAK = 500e6; // üye başına dönem boyunca anapara
-    uint256 public constant AZAMI_UYE = 200;
-    uint256 public constant HF_ALT = 1e18; // 1,00 dahil
-    uint256 public constant HF_UST = 1.05e18; // 1,05 hariç
-    uint256 public constant HF_HEDEF = 1.1e18;
-    uint256 public constant HEDEF_BPS = 11_000;
-    uint256 public constant VADE = 604_800; // 7 gün, dahil
-    uint256 public constant AZAMI_BASARI = 3;
+    // ---------------------------------------------------------------- Parameters (fixed by spec)
+    uint256 public constant KATKI = 100e6; // contribution per member, once (6 decimals)
+    uint256 public constant AZAMI_BORC = 2_000e6; // max debt at join and at rescue
+    uint256 public constant TOPLAM_HAK = 500e6; // max cumulative principal per member per term
+    uint256 public constant AZAMI_UYE = 200; // max members
+    uint256 public constant HF_ALT = 1e18; // rescue window lower bound, inclusive
+    uint256 public constant HF_UST = 1.05e18; // rescue window upper bound, exclusive
+    uint256 public constant HF_HEDEF = 1.1e18; // target health factor after rescue
+    uint256 public constant HEDEF_BPS = 11_000; // target health factor in basis points
+    uint256 public constant VADE = 604_800; // 7-day repayment term, inclusive
+    uint256 public constant AZAMI_BASARI = 3; // max successful rescues per call
 
+    /// @notice Decision codes. YOK = eligible / rescued; everything else is a deferral reason.
     enum Sebep {
-        YOK, // uygun: yardım yapılır / yapıldı
-        ACIK_KAYIT,
-        BORC_LIMIT,
-        HAK_YETERSIZ,
-        TEKRAR_ESIK,
-        YETERSIZ_KASA,
-        ORTAK_RISK,
-        HAVUZ_HATA,
-        TUR_DOLU
+        YOK, // eligible
+        ACIK_KAYIT, // open rescue record not yet repaid
+        BORC_LIMIT, // debt above AZAMI_BORC
+        HAK_YETERSIZ, // remaining allowance below required amount (no partial rescue)
+        TEKRAR_ESIK, // repeat rescue needs treasury * 2 >= K0
+        YETERSIZ_KASA, // treasury cannot cover amount + keeper tip
+        ORTAK_RISK, // shared risk budget would be exceeded
+        HAVUZ_HATA, // lending pool call failed or post-checks failed; member rolled back
+        TUR_DOLU // per-call success cap reached
     }
 
     struct Uye {
-        uint32 no; // 1'den başlar
-        bool aktif;
-        uint16 yardimSayisi;
-        bool cekti;
-        uint256 kullanilan; // toplam alınan anapara
+        uint32 no; // member number, starts at 1
+        bool aktif; // false after default
+        uint16 yardimSayisi; // rescues received (including imported history)
+        bool cekti; // settlement share claimed
+        uint256 kullanilan; // cumulative principal received
     }
 
     struct Kayit {
-        uint128 r;
-        uint128 bahsis;
-        uint128 e; // katkı üstü risk
-        uint64 vade;
-        bool acik;
+        uint128 r; // principal repaid into the pool
+        uint128 bahsis; // keeper tip paid out
+        uint128 e; // exposure above the member's contribution
+        uint64 vade; // repayment deadline (inclusive)
+        bool acik; // open record
     }
 
     struct Karar {
@@ -68,36 +67,37 @@ contract Kese is ReentrancyGuard {
     }
 
     IERC20 public immutable token;
-    IHavuz public immutable havuz;
-    address public immutable kurucu;
-    uint256 public immutable donemBitis;
+    ILendingPool public immutable havuz;
+    address public immutable kurucu; // setup admin; no powers after setup closes
+    uint256 public immutable donemBitis; // absolute term end, fixed at deployment
 
     bool public kurulumAcik = true;
-    uint256 public K0;
-    uint256 public riskButcesi;
-    uint256 public kasa; // muhasebe kasası; doğrudan transferler buraya katılmaz
-    uint256 public acikRisk;
-    uint256 public kesinRisk;
-    uint256 public toplamKayip;
-    uint256 public acikSayisi;
-    uint256 public aktifSayisi;
-    uint256 public tur;
+    uint256 public K0; // starting capital, fixed when setup closes
+    uint256 public riskButcesi; // K0 / 10
+    uint256 public kasa; // accounting treasury; direct transfers are never counted
+    uint256 public acikRisk; // exposure of open records
+    uint256 public kesinRisk; // exposure realised by defaults
+    uint256 public toplamKayip; // total realised loss (principal + tip)
+    uint256 public acikSayisi; // open records
+    uint256 public aktifSayisi; // active (non-defaulted) members
+    uint256 public tur; // rescue call counter
 
     bool public hesaplasildi;
-    uint256 public hakSahibi;
-    uint256 public pay;
-    uint256 public artik;
+    uint256 public hakSahibi; // eligible claimants frozen at settlement
+    uint256 public pay; // equal share frozen at settlement
+    uint256 public artik; // rounding remainder, reported separately
 
     address[] public uyeListesi;
     mapping(address => Uye) public uyeler;
     mapping(address => Kayit) public kayitlar;
-    mapping(address => uint256) public kayitNo; // üyenin son kaydının numarası
+    mapping(address => uint256) public kayitNo; // id of the member's latest record
     uint256 public kayitSayaci;
 
     event Katildi(address indexed uye, uint256 no);
     event GecmisTanimlandi(address indexed uye, uint256 kullanilan, uint256 yardimSayisi);
     event KurulumKapandi(uint256 K0, uint256 riskButcesi, uint256 uyeSayisi);
     event TurBasladi(uint256 indexed tur, address indexed cagiran, uint256 kasa);
+    /// @notice A member was rescued: debt reduced by `r`, collateral unchanged, tip paid to `cagiran`.
     event Yardim(
         uint256 indexed tur,
         address indexed uye,
@@ -109,7 +109,7 @@ contract Kese is ReentrancyGuard {
         uint256 teminat,
         address cagiran
     );
-    /// @dev kasa: karar anındaki muhasebe kasası
+    /// @notice A candidate was deferred. `kasa` is the treasury at decision time.
     event Atlandi(uint256 indexed tur, address indexed uye, uint8 sebep, uint256 hf, uint256 r, uint256 kasa);
     event TurBitti(uint256 indexed tur, uint256 basari, uint256 kasa);
     event BakiyeAcigi(uint256 bakiye, uint256 kasa);
@@ -141,21 +141,22 @@ contract Kese is ReentrancyGuard {
     error HedefeUlasilmadi();
     error HataliDonem();
 
-    modifier yalnizKurucu() {
+    modifier onlyAdmin() {
         if (msg.sender != kurucu) revert YalnizKurucu();
         _;
     }
 
-    constructor(IERC20 _token, IHavuz _havuz, uint256 _donemBitis) {
-        if (_donemBitis <= block.timestamp) revert HataliDonem();
-        token = _token;
-        havuz = _havuz;
+    constructor(IERC20 token_, ILendingPool pool_, uint256 termEnd_) {
+        if (termEnd_ <= block.timestamp) revert HataliDonem();
+        token = token_;
+        havuz = pool_;
         kurucu = msg.sender;
-        donemBitis = _donemBitis;
+        donemBitis = termEnd_;
     }
 
-    // ---------------- Kurulum ----------------
+    // ---------------------------------------------------------------- Setup
 
+    /// @notice Join once with a 100 tUSD contribution. Debt must be at most 2,000 at join time.
     function katil() external nonReentrant {
         if (!kurulumAcik) revert KurulumKapali();
         if (uyeler[msg.sender].no != 0) revert ZatenUye();
@@ -164,23 +165,24 @@ contract Kese is ReentrancyGuard {
         token.safeTransferFrom(msg.sender, address(this), KATKI);
         kasa += KATKI;
         uyeListesi.push(msg.sender);
-        uyeler[msg.sender] = Uye({no: uint32(uyeListesi.length), aktif: true, yardimSayisi: 0, cekti: false, kullanilan: 0});
+        uyeler[msg.sender] =
+            Uye({no: uint32(uyeListesi.length), aktif: true, yardimSayisi: 0, cekti: false, kullanilan: 0});
         aktifSayisi++;
         emit Katildi(msg.sender, uyeListesi.length);
     }
 
-    /// @notice Önceki dönemden taşınan geçmiş. Yalnız kurulum açıkken.
-    function gecmisTanimla(address uye, uint256 kullanilan, uint16 yardimSayisi) external yalnizKurucu {
+    /// @notice Import history carried over from a previous term. Setup only.
+    function gecmisTanimla(address member, uint256 usedAllowance, uint16 rescueCount) external onlyAdmin {
         if (!kurulumAcik) revert KurulumKapali();
-        if (uyeler[uye].no == 0) revert UyeDegil();
-        if (kullanilan > TOPLAM_HAK) revert HakSiniri();
-        uyeler[uye].kullanilan = kullanilan;
-        uyeler[uye].yardimSayisi = yardimSayisi;
-        emit GecmisTanimlandi(uye, kullanilan, yardimSayisi);
+        if (uyeler[member].no == 0) revert UyeDegil();
+        if (usedAllowance > TOPLAM_HAK) revert HakSiniri();
+        uyeler[member].kullanilan = usedAllowance;
+        uyeler[member].yardimSayisi = rescueCount;
+        emit GecmisTanimlandi(member, usedAllowance, rescueCount);
     }
 
-    /// @notice Geri dönülmez. K0 ve üye listesi sabitlenir; kurucunun başka yetkisi kalmaz.
-    function kurulumuKapat() external yalnizKurucu {
+    /// @notice Irreversible. Freezes K0 and the member list; the admin has no further powers.
+    function kurulumuKapat() external onlyAdmin {
         if (!kurulumAcik) revert KurulumKapali();
         kurulumAcik = false;
         K0 = kasa;
@@ -188,196 +190,212 @@ contract Kese is ReentrancyGuard {
         emit KurulumKapandi(K0, riskButcesi, uyeListesi.length);
     }
 
-    // ---------------- Karar mantığı (önizleme ve kurtar aynı kodu kullanır) ----------------
+    // ---------------------------------------------------------------- Decision logic (shared by tara and kurtar)
 
-    function gerekenR(uint256 hf18, uint256 borc6) public pure returns (uint256) {
+    /// @notice Principal needed to lift `hf18` to 1.10: ceil((11000 - floor(hf18 / 1e14)) * debt / 11000).
+    function gerekenR(uint256 hf18, uint256 debt) public pure returns (uint256) {
         uint256 hBps = hf18 / 1e14;
         if (hBps >= HEDEF_BPS) return 0;
-        uint256 pay_ = (HEDEF_BPS - hBps) * borc6;
-        return (pay_ + HEDEF_BPS - 1) / HEDEF_BPS; // ceil
+        return ((HEDEF_BPS - hBps) * debt + HEDEF_BPS - 1) / HEDEF_BPS;
     }
 
-    /// @dev Penceredeki aktif üyeleri öncelik sırasıyla döndürür:
-    /// önce hiç yardım almamış, sonra düşük HF18, sonra küçük üye no. Çağırandan bağımsızdır.
-    function _adaylar() internal view returns (address[] memory liste, uint256[] memory hfler) {
+    /// @dev Active members inside the rescue window, sorted by priority:
+    ///      never rescued first, then lower health factor, then lower member number. Caller-independent.
+    function _rankedCandidates() internal view returns (address[] memory members, uint256[] memory hfs) {
         uint256 n = uyeListesi.length;
-        address[] memory tmp = new address[](n);
-        uint256[] memory tmpHf = new uint256[](n);
-        uint256 k;
+        address[] memory buf = new address[](n);
+        uint256[] memory bufHf = new uint256[](n);
+        uint256 count;
         for (uint256 i; i < n; i++) {
-            address u = uyeListesi[i];
-            if (!uyeler[u].aktif) continue;
-            uint256 hf = havuz.saglik(u);
+            address m = uyeListesi[i];
+            if (!uyeler[m].aktif) continue;
+            uint256 hf = havuz.saglik(m);
             if (hf < HF_ALT || hf >= HF_UST) continue;
-            // sıralı ekleme
-            uint256 j = k;
-            while (j > 0 && _once(u, hf, tmp[j - 1], tmpHf[j - 1])) {
-                tmp[j] = tmp[j - 1];
-                tmpHf[j] = tmpHf[j - 1];
+            uint256 j = count; // insertion sort
+            while (j > 0 && _hasPriority(m, hf, buf[j - 1], bufHf[j - 1])) {
+                buf[j] = buf[j - 1];
+                bufHf[j] = bufHf[j - 1];
                 j--;
             }
-            tmp[j] = u;
-            tmpHf[j] = hf;
-            k++;
+            buf[j] = m;
+            bufHf[j] = hf;
+            count++;
         }
-        liste = new address[](k);
-        hfler = new uint256[](k);
-        for (uint256 i; i < k; i++) {
-            liste[i] = tmp[i];
-            hfler[i] = tmpHf[i];
+        members = new address[](count);
+        hfs = new uint256[](count);
+        for (uint256 i; i < count; i++) {
+            members[i] = buf[i];
+            hfs[i] = bufHf[i];
         }
     }
 
-    function _once(address a, uint256 hfA, address b, uint256 hfB) internal view returns (bool) {
-        bool yeniA = uyeler[a].yardimSayisi == 0;
-        bool yeniB = uyeler[b].yardimSayisi == 0;
-        if (yeniA != yeniB) return yeniA;
+    function _hasPriority(address a, uint256 hfA, address b, uint256 hfB) internal view returns (bool) {
+        bool firstTimeA = uyeler[a].yardimSayisi == 0;
+        bool firstTimeB = uyeler[b].yardimSayisi == 0;
+        if (firstTimeA != firstTimeB) return firstTimeA;
         if (hfA != hfB) return hfA < hfB;
         return uyeler[a].no < uyeler[b].no;
     }
 
-    /// @dev Sabit kontrol sırası: uygunluk → kalan hak → tekrar eşiği → kasa → ortak risk.
-    function _kontrol(address u, uint256 hf, uint256 kasaNow, uint256 riskNow)
+    /// @dev Fixed check order: eligibility -> remaining allowance -> repeat threshold -> liquidity -> risk budget.
+    function _evaluate(address member, uint256 hf, uint256 treasury, uint256 exposure)
         internal
         view
-        returns (Sebep s, uint256 r, uint256 bahsis, uint256 e)
+        returns (Sebep reason, uint256 principal, uint256 tip, uint256 risk)
     {
-        uint256 b = havuz.borc(u);
-        r = gerekenR(hf, b);
-        bahsis = r / 200;
-        uint256 c = r + bahsis;
-        e = c > KATKI ? c - KATKI : 0;
-        Uye storage m = uyeler[u];
-        if (kayitlar[u].acik) return (Sebep.ACIK_KAYIT, r, bahsis, e);
-        if (b > AZAMI_BORC) return (Sebep.BORC_LIMIT, r, bahsis, e);
-        if (m.kullanilan + r > TOPLAM_HAK) return (Sebep.HAK_YETERSIZ, r, bahsis, e);
-        if (m.yardimSayisi > 0 && kasaNow * 2 < K0) return (Sebep.TEKRAR_ESIK, r, bahsis, e);
-        if (kasaNow < c) return (Sebep.YETERSIZ_KASA, r, bahsis, e);
-        if (riskNow + e > riskButcesi) return (Sebep.ORTAK_RISK, r, bahsis, e);
-        return (Sebep.YOK, r, bahsis, e);
+        uint256 debt = havuz.borc(member);
+        principal = gerekenR(hf, debt);
+        tip = principal / 200;
+        uint256 outflow = principal + tip;
+        risk = outflow > KATKI ? outflow - KATKI : 0;
+        Uye storage m = uyeler[member];
+        if (kayitlar[member].acik) return (Sebep.ACIK_KAYIT, principal, tip, risk);
+        if (debt > AZAMI_BORC) return (Sebep.BORC_LIMIT, principal, tip, risk);
+        if (m.kullanilan + principal > TOPLAM_HAK) return (Sebep.HAK_YETERSIZ, principal, tip, risk);
+        if (m.yardimSayisi > 0 && treasury * 2 < K0) return (Sebep.TEKRAR_ESIK, principal, tip, risk);
+        if (treasury < outflow) return (Sebep.YETERSIZ_KASA, principal, tip, risk);
+        if (exposure + risk > riskButcesi) return (Sebep.ORTAK_RISK, principal, tip, risk);
+        return (Sebep.YOK, principal, tip, risk);
     }
 
-    /// @notice kurtar()'ın şu an ne yapacağını, aynı kurallarla, havuzun başarılı olacağı varsayımıyla gösterir.
+    /// @notice Preview of what `kurtar()` would do now, using the same rules and assuming pool calls succeed.
+    /// @return kararlar Candidates in priority order with their decision.
+    /// @return uygulanabilir Number of rescues that would succeed.
     function tara() public view returns (Karar[] memory kararlar, uint256 uygulanabilir) {
         if (kurulumAcik || block.timestamp >= donemBitis) return (new Karar[](0), 0);
         if (token.balanceOf(address(this)) < kasa) return (new Karar[](0), 0);
-        (address[] memory liste, uint256[] memory hfler) = _adaylar();
-        kararlar = new Karar[](liste.length);
-        uint256 kasaSim = kasa;
-        uint256 riskSim = acikRisk + kesinRisk;
-        for (uint256 i; i < liste.length; i++) {
+        (address[] memory members, uint256[] memory hfs) = _rankedCandidates();
+        kararlar = new Karar[](members.length);
+        uint256 treasury = kasa;
+        uint256 exposure = acikRisk + kesinRisk;
+        for (uint256 i; i < members.length; i++) {
             if (uygulanabilir >= AZAMI_BASARI) {
-                kararlar[i] = Karar(liste[i], uint8(Sebep.TUR_DOLU), hfler[i], 0, 0);
+                kararlar[i] = Karar(members[i], uint8(Sebep.TUR_DOLU), hfs[i], 0, 0);
                 continue;
             }
-            (Sebep s, uint256 r, uint256 bh, uint256 e) = _kontrol(liste[i], hfler[i], kasaSim, riskSim);
-            kararlar[i] = Karar(liste[i], uint8(s), hfler[i], r, bh);
-            if (s == Sebep.YOK) {
+            (Sebep reason, uint256 principal, uint256 tip, uint256 risk) =
+                _evaluate(members[i], hfs[i], treasury, exposure);
+            kararlar[i] = Karar(members[i], uint8(reason), hfs[i], principal, tip);
+            if (reason == Sebep.YOK) {
                 uygulanabilir++;
-                kasaSim -= r + bh;
-                riskSim += e;
+                treasury -= principal + tip;
+                exposure += risk;
             }
         }
     }
 
-    // ---------------- Kurtarma ----------------
+    // ---------------------------------------------------------------- Rescue
 
-    /// @notice Parametresiz, herkese açık. En fazla üç başarılı yardım.
+    /// @notice Permissionless, parameterless rescue. At most three successful rescues per call.
     function kurtar() external nonReentrant returns (uint256 basari) {
         if (kurulumAcik) revert KurulumAcikHata();
         if (block.timestamp >= donemBitis) revert DonemBitti();
-        uint256 t = ++tur;
-        emit TurBasladi(t, msg.sender, kasa);
-        uint256 bakiye = token.balanceOf(address(this));
-        if (bakiye < kasa) {
-            emit BakiyeAcigi(bakiye, kasa);
-            emit TurBitti(t, 0, kasa);
+        uint256 round = ++tur;
+        emit TurBasladi(round, msg.sender, kasa);
+        uint256 balance = token.balanceOf(address(this));
+        if (balance < kasa) {
+            emit BakiyeAcigi(balance, kasa);
+            emit TurBitti(round, 0, kasa);
             return 0;
         }
-        (address[] memory liste, uint256[] memory hfler) = _adaylar();
-        for (uint256 i; i < liste.length && basari < AZAMI_BASARI; i++) {
-            address u = liste[i];
-            (Sebep s, uint256 r, uint256 bh, uint256 e) = _kontrol(u, hfler[i], kasa, acikRisk + kesinRisk);
-            if (s != Sebep.YOK) {
-                emit Atlandi(t, u, uint8(s), hfler[i], r, kasa);
+        (address[] memory members, uint256[] memory hfs) = _rankedCandidates();
+        for (uint256 i; i < members.length && basari < AZAMI_BASARI; i++) {
+            address m = members[i];
+            (Sebep reason, uint256 principal, uint256 tip, uint256 risk) =
+                _evaluate(m, hfs[i], kasa, acikRisk + kesinRisk);
+            if (reason != Sebep.YOK) {
+                emit Atlandi(round, m, uint8(reason), hfs[i], principal, kasa);
                 continue;
             }
-            try this.yardimUygula(u, r, bh, e, msg.sender) returns (uint256 hfSonra, uint256 tem) {
+            try this.yardimUygula(m, principal, tip, risk, msg.sender) returns (uint256 hfAfter, uint256 collateral)
+            {
                 basari++;
-                emit Yardim(t, u, kayitNo[u], r, bh, hfler[i], hfSonra, tem, msg.sender);
+                emit Yardim(round, m, kayitNo[m], principal, tip, hfs[i], hfAfter, collateral, msg.sender);
             } catch {
-                emit Atlandi(t, u, uint8(Sebep.HAVUZ_HATA), hfler[i], r, kasa);
+                emit Atlandi(round, m, uint8(Sebep.HAVUZ_HATA), hfs[i], principal, kasa);
             }
         }
-        emit TurBitti(t, basari, kasa);
+        emit TurBitti(round, basari, kasa);
     }
 
-    /// @dev Yalnız kurtar() içinden çağrılır. Hata olursa bu üyeye ait bütün etkiler geri alınır.
-    function yardimUygula(address u, uint256 r, uint256 bh, uint256 e, address cagiran)
+    /// @notice Executes one rescue. Callable only by this contract from `kurtar()`; a revert rolls back every
+    ///         effect for this member (allowance, record, treasury, tip) and the loop continues.
+    function yardimUygula(address member, uint256 principal, uint256 tip, uint256 risk, address caller)
         external
-        returns (uint256 hfSonra, uint256 tem)
+        returns (uint256 hfAfter, uint256 collateral)
     {
         if (msg.sender != address(this)) revert YalnizKese();
-        uint256 temOnce = havuz.teminat(u);
-        uint256 borcOnce = havuz.borc(u);
+        uint256 collateralBefore = havuz.teminat(member);
+        uint256 debtBefore = havuz.borc(member);
 
-        kasa -= r + bh;
-        Uye storage m = uyeler[u];
-        m.kullanilan += r;
+        kasa -= principal + tip;
+        Uye storage m = uyeler[member];
+        m.kullanilan += principal;
         m.yardimSayisi += 1;
-        kayitlar[u] = Kayit({r: uint128(r), bahsis: uint128(bh), e: uint128(e), vade: uint64(block.timestamp + VADE), acik: true});
-        acikRisk += e;
+        // forge-lint: disable-next-line(unsafe-typecast)
+        kayitlar[member] = Kayit({
+            r: uint128(principal),
+            bahsis: uint128(tip),
+            e: uint128(risk),
+            vade: uint64(block.timestamp + VADE),
+            acik: true
+        });
+        acikRisk += risk;
         acikSayisi++;
-        kayitNo[u] = ++kayitSayaci;
+        kayitNo[member] = ++kayitSayaci;
 
-        token.forceApprove(address(havuz), r);
-        havuz.repay(address(token), r, 2, u);
+        token.forceApprove(address(havuz), principal);
+        havuz.repay(address(token), principal, 2, member);
         token.forceApprove(address(havuz), 0);
 
-        if (havuz.borc(u) != borcOnce - r) revert RepayTutmadi();
-        tem = havuz.teminat(u);
-        if (tem != temOnce) revert TeminatDegisti();
-        hfSonra = havuz.saglik(u);
-        if (hfSonra < HF_HEDEF) revert HedefeUlasilmadi();
+        if (havuz.borc(member) != debtBefore - principal) revert RepayTutmadi();
+        collateral = havuz.teminat(member);
+        if (collateral != collateralBefore) revert TeminatDegisti();
+        hfAfter = havuz.saglik(member);
+        if (hfAfter < HF_HEDEF) revert HedefeUlasilmadi();
 
-        if (bh > 0) token.safeTransfer(cagiran, bh);
+        if (tip > 0) token.safeTransfer(caller, tip);
     }
 
-    // ---------------- Geri ödeme ve vade ----------------
+    // ---------------------------------------------------------------- Repayment and default
 
-    /// @notice Üyenin açık kaydını R + %1 ile kapatır. Vade (7 gün) dahil. Ödemeyi çağıran yapar.
-    function ode(address uye) external nonReentrant {
-        Kayit storage k = kayitlar[uye];
+    /// @notice Closes `member`'s open record with principal + 1% fee, up to and including the deadline.
+    ///         The caller pays.
+    function ode(address member) external nonReentrant {
+        Kayit storage k = kayitlar[member];
         if (!k.acik) revert KayitYok();
         if (block.timestamp > k.vade) revert VadeGecti();
-        uint256 tutar = uint256(k.r) + uint256(k.r) / 100;
-        token.safeTransferFrom(msg.sender, address(this), tutar);
-        kasa += tutar;
+        uint256 amount = uint256(k.r) + uint256(k.r) / 100;
+        token.safeTransferFrom(msg.sender, address(this), amount);
+        kasa += amount;
         acikRisk -= k.e;
         k.acik = false;
         acikSayisi--;
-        emit Odendi(uye, msg.sender, tutar, kasa);
+        emit Odendi(member, msg.sender, amount, kasa);
     }
 
-    /// @notice Vadesi geçen kaydı herkes kapatabilir. Kayıp bir defa yazılır; kasa tekrar azaltılmaz.
-    function vadeDoldur(address uye) external nonReentrant {
-        Kayit storage k = kayitlar[uye];
+    /// @notice Anyone may close an overdue record. The loss is recorded once; the treasury is not reduced again.
+    function vadeDoldur(address member) external nonReentrant {
+        Kayit storage k = kayitlar[member];
         if (!k.acik) revert KayitYok();
         if (block.timestamp <= k.vade) revert VadeDolmadi();
         k.acik = false;
         acikSayisi--;
         acikRisk -= k.e;
         kesinRisk += k.e;
-        uint256 kayip = uint256(k.r) + uint256(k.bahsis);
-        toplamKayip += kayip;
-        uyeler[uye].aktif = false;
+        uint256 loss = uint256(k.r) + uint256(k.bahsis);
+        toplamKayip += loss;
+        uyeler[member].aktif = false;
         aktifSayisi--;
-        emit Temerrut(uye, kayip, kesinRisk);
+        emit Temerrut(member, loss, kesinRisk);
     }
 
-    // ---------------- Dönem sonu ----------------
+    // ---------------------------------------------------------------- Term end
 
+    /// @notice One-time settlement after the term ends, setup is closed and no record is open.
+    ///         Freezes an equal share per non-defaulted member; the remainder is reported separately.
     function hesaplas() external nonReentrant {
+        if (kurulumAcik) revert KurulumAcikHata();
         if (block.timestamp < donemBitis) revert DonemSurmekte();
         if (acikSayisi != 0) revert AcikKayitVar();
         if (hesaplasildi) revert ZatenHesaplasildi();
@@ -388,11 +406,12 @@ contract Kese is ReentrancyGuard {
             artik = kasa - pay * hakSahibi;
         } else {
             pay = 0;
-            artik = kasa; // yöneticiye aktarılmaz, ayrı raporlanır
+            artik = kasa; // never sent to the admin; reported separately
         }
         emit Hesaplasma(kasa, hakSahibi, pay, artik);
     }
 
+    /// @notice Each non-defaulted member claims the frozen share once. Claim order never changes the amount.
     function payCek() external nonReentrant {
         if (!hesaplasildi) revert HesaplasmaYok();
         Uye storage m = uyeler[msg.sender];
@@ -404,7 +423,7 @@ contract Kese is ReentrancyGuard {
         emit Cekildi(msg.sender, pay);
     }
 
-    // ---------------- Okuma yardımcıları ----------------
+    // ---------------------------------------------------------------- Views
 
     function uyeSayisi() external view returns (uint256) {
         return uyeListesi.length;

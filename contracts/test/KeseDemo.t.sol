@@ -5,7 +5,7 @@ import {console} from "forge-std/console.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {KeseTemel} from "./KeseTemel.sol";
 import {Kese} from "../src/Kese.sol";
-import {TestOracle} from "../src/TestOracle.sol";
+import {TestOracle} from "../src/mocks/TestOracle.sol";
 
 /// Bölüm 5 ana senaryosu ve çağırana bağımsızlık testleri.
 contract KeseDemoTest is KeseTemel {

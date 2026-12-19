@@ -184,6 +184,15 @@ contract KeseEkTest is KeseTemel {
         vm.stopPrank();
     }
 
+    /// Regression (audit P1): settlement must not freeze shares while enrolment is still open.
+    function test_SettleRejectedWhileEnrolmentOpen() public {
+        _altyapi();
+        _katil(ayse, TEM_1000_104, 1000e6);
+        vm.warp(kese.donemBitis());
+        vm.expectRevert(Kese.KurulumAcikHata.selector);
+        kese.hesaplas();
+    }
+
     function test_TumOdemelerdePay100_40() public {
         _demoKur();
         oracle.fiyatAyarla(90000000);

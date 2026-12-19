@@ -2,10 +2,11 @@
 pragma solidity 0.8.24;
 
 import {Test} from "forge-std/Test.sol";
-import {TestToken} from "../src/TestToken.sol";
-import {TestOracle} from "../src/TestOracle.sol";
-import {TestHavuz} from "../src/TestHavuz.sol";
-import {Kese, IHavuz} from "../src/Kese.sol";
+import {TestToken} from "../src/mocks/TestToken.sol";
+import {TestOracle} from "../src/mocks/TestOracle.sol";
+import {TestHavuz} from "../src/mocks/TestHavuz.sol";
+import {Kese} from "../src/Kese.sol";
+import {ILendingPool} from "../src/interfaces/ILendingPool.sol";
 
 abstract contract KeseTemel is Test {
     TestToken tusd;
@@ -27,7 +28,7 @@ abstract contract KeseTemel is Test {
         tusd = new TestToken();
         oracle = new TestOracle(100000000);
         havuz = new TestHavuz(tusd, oracle);
-        kese = new Kese(tusd, IHavuz(address(havuz)), block.timestamp + DONEM);
+        kese = new Kese(tusd, ILendingPool(address(havuz)), block.timestamp + DONEM);
     }
 
     function _katil(address u, uint256 teminatWei, uint256 borc6) internal {
