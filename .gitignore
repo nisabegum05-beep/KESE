@@ -21,3 +21,5 @@ node_modules/
 *.tsbuildinfo
 next-env.d.ts
 .kese-events-*.json
+.vercel
+.env*

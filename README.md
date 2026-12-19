@@ -1,6 +1,7 @@
 # KESE · Ahilik dayanışma sandığı, Monad üzerinde
 
 > **Monad testnet · chain 10143 · KESE [`0x2dC9137D7BeEa80869CF10dB1d87770eea067886`](https://testnet.monadscan.com/address/0x2dC9137D7BeEa80869CF10dB1d87770eea067886)**
+> **Canlı arayüz (salt okunur): https://kese-beta.vercel.app**
 > Bu repo Monad Blitz Kayseri v2 sırasında, 19 Aralık 2026'da yazıldı. Etkinlikten önce hazır olanlar [en sonda](#etkinlik-öncesi-ve-sırasında) açıklanıyor.
 
 KESE, Ahilikteki dayanışma sandığından esinlenen, tek dönemlik ortak bir borç destek kasasıdır. Üyeler kasaya birer kez katkı koyar. Fiyat düşüp bir üyenin borç pozisyonu tasfiye sınırına yaklaşınca herkes `kurtar()` çağırabilir. Kime, ne kadar yardım edileceğine sözleşme karar verir. Teminat satılmaz: kasa borcun bir kısmını doğrudan borç havuzuna öder, üye de 7 gün içinde kasaya geri öder.
@@ -253,6 +254,8 @@ sequenceDiagram
 v3 turlarının hepsi demo adresinden gönderildi. **Bekçinin otomatik gönderdiği tur** bir önceki sahnede (v2, KESE `0x3639Efa35F9cBDc38652af189CCd7C8f09c7A7BD`) kayıtlıdır: [`0x1fa986ef…f1730648`](https://testnet.monadscan.com/tx/0x1fa986ef7724c244b55f038ff440c7532bb3380b48b12da2075859d9f1730648). Aynı prova, elle gönderilen bir turu (2 yardım, gasUsed 617.914) ve bekçinin turunu (1 yardım, gasUsed 372.197) içerir: [docs/testnet-rehearsal-1.md](docs/testnet-rehearsal-1.md).
 
 ### Arayüzde
+
+**https://kese-beta.vercel.app** salt okunur bir yayındır: sunucuda özel anahtar yoktur. Zincir durumu, karar akışı ve yedi doğrulama çalışır; işlem gönderen düğmeler kapalıdır ve `/api/action` 403 döner. İşlemler yerel demoda (`npm run dev`) gönderilir.
 
 - **Fiyatı %10 düşür / Fiyatı %5 yükselt:** test oracle'ına gerçek bir `fiyatAyarla` işlemi gönderir. HF ekranda hesaplanmaz; işlemden sonra havuzdan okunur.
 - **KESEYİ AÇ:** `kurtar()` gönderir, makbuzdaki olayları gösterir.
