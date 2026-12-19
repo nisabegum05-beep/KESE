@@ -6,6 +6,7 @@ import { createKesePublicClient, rpcTransport } from "@kese/shared/client";
 import { loadDeployment, type Deployment, type MemberName } from "@kese/shared/deployment";
 import { loadRootEnv, requireEnv } from "@kese/shared/env";
 import { deriveMemberKey } from "@kese/shared/keys";
+import { rpcUrls } from "./rpcUrls";
 
 /**
  * Server-only runtime: network selection, clients and test signers.
@@ -27,8 +28,8 @@ export function getRuntime(): Runtime {
   loadRootEnv();
   const chainId = Number(process.env.CHAIN_ID ?? 10143);
   const rpcSetting = chainId === ANVIL_ID ? (process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545") : requireEnv("RPC_URL");
-  // RPC_URL may list several endpoints separated by commas; a rate-limited one hands the request to the next.
-  const urls = rpcSetting.split(",").map((u) => u.trim()).filter(Boolean);
+  // A rate-limited endpoint hands the request to the next one (see rpcUrls).
+  const urls = rpcUrls(chainId, rpcSetting);
   const rpcUrl = urls[0] ?? rpcSetting;
   const chain = chainFor(chainId, rpcUrl);
   const transport = urls.length > 1
