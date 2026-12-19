@@ -8,9 +8,10 @@ Başlangıç: 19 Aralık 2026, 11.10 TR (çalışma alanı boştu, git yoktu).
 | 1 | Repo, .gitignore, .env.example, Foundry + OZ 5 | 11.20 | ✅ bitti |
 | 2 | TestToken, TestOracle, TestHavuz, Kese | 11.50 | ✅ bitti |
 | 3 | §5 ana senaryo + çağırana bağımsızlık testleri | 12.00 | ✅ bitti (13/13) |
-| 4 | Nakit / ortak risk / HF sınırı / vade / hesaplaşma testleri | 12.15 | ✅ bitti (17/17) |
-| 5 | Dağıtım + sahne kurma scripti, yerel Anvil uçtan uca | 12.30 | ⏳ |
-| 6 | Monad testnet dağıtımı (test MON gerekli) | 12.45 | ⛔ demo/bekçi adresine test MON bekleniyor |
+| 4 | Nakit / ortak risk / HF sınırı / vade / hesaplaşma + KESE.md ek testleri | 12.15 | ✅ forge test 44/44 |
+| 4b | Tarihsel veri: data/kese_mainnet.json, scripts/kese_replay.py | 12.20 | ✅ R 126,665087 yeniden hesaplandı |
+| 5 | Dağıtım + sahne kurma scripti, yerel Anvil uçtan uca | 12.30 | ✅ 300 → 139,20 → 230,10 → 149,70 |
+| 6 | Monad testnet dağıtımı | 12.45 | ✅ KESE 0x4ee51EED185882fa53734A09037d8046B7b93F7b, 21/21 işlem |
 | 7 | Next.js arayüz (3 kart, kasa, risk, gerekçe, işlem linki) | 14.00 | ⏳ |
 | 8 | Bekçi süreci (ayrı adres, önizle → yeniden kontrol → gönder) | 14.15 | ⏳ |
 | 9 | Vitest + üretim derlemesi | 14.30 | ⏳ |
