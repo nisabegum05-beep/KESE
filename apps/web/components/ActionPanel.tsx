@@ -10,6 +10,7 @@ import { TxLink } from "./TxLink";
 
 const DONE_TEXT: Record<ActionName, string> = {
   priceDrop: "Fiyat düşürüldü",
+  priceRise: "Fiyat yükseltildi",
   refreshPrice: "Fiyat tazelendi",
   rescue: "Kese açıldı",
   repay: "Geri ödeme yapıldı",
@@ -46,9 +47,14 @@ export function ActionPanel({ chainId, s, tx, run }: Props) {
   return (
     <section className="actions-card">
       <div className="actions">
-        <button className="btn secondary" disabled={busy} onClick={() => run("priceDrop")}>
-          {pendingOn("priceDrop") ? "makbuz bekleniyor…" : "Fiyatı %10 düşür"}
-        </button>
+        <div className="price-ctrl">
+          <button className="btn secondary" disabled={busy} onClick={() => run("priceDrop")}>
+            {pendingOn("priceDrop") ? "makbuz bekleniyor…" : "Fiyatı %10 düşür"}
+          </button>
+          <button className="btn secondary" disabled={busy} onClick={() => run("priceRise")}>
+            {pendingOn("priceRise") ? "makbuz bekleniyor…" : "Fiyatı %5 yükselt"}
+          </button>
+        </div>
         <button className="btn primary" disabled={busy} onClick={() => run("rescue")}>
           {pendingOn("rescue") ? "makbuz bekleniyor…" : "KESEYİ AÇ"}
         </button>

@@ -40,7 +40,7 @@ export function Dashboard({history}:{history:HistoryExample}){
     if(e.kind==="deferred")return [`${nameOf(s.members,e.member)} bekliyor`];
     if(e.kind==="repaid")return [`${nameOf(s.members,e.member)} ${formatTusd(e.amount)} geri ödedi`];
     return [];
-  }).join(" · ") || (tx.phase==="confirmed" && tx.action==="priceDrop"?"Fiyat %10 düştü":results.some(e=>e.kind==="roundEnded")?"Bu turda yardım yapılmadı":"");
+  }).join(" · ") || (tx.phase==="confirmed" && tx.action==="priceDrop"?"Fiyat %10 düştü":tx.phase==="confirmed" && tx.action==="priceRise"?"Fiyat %5 yükseldi":results.some(e=>e.kind==="roundEnded")?"Bu turda yardım yapılmadı":"");
   const risk=BigInt(s.openRisk)+BigInt(s.realisedRisk);
   return <main className="page story" ref={pageRef}><KilimBand/>
     <header className="story-top"><img src="/kese-logo.png" alt="KESE" width="156"/><span className="netbadge">{chainId===10143?"Monad testnet":"Yerel Anvil"}</span>

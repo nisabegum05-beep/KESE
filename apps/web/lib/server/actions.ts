@@ -8,6 +8,7 @@ import { addReceiptLogs } from "./eventLog";
 
 export type ActionRequest =
   | { action: "priceDrop" }
+  | { action: "priceRise" }
   | { action: "refreshPrice" }
   | { action: "rescue" }
   | { action: "repay"; member: MemberName };
@@ -21,7 +22,9 @@ export interface ActionResult {
 
 export function parseAction(body: unknown): ActionRequest {
   const b = body as { action?: unknown; member?: unknown };
-  if (b?.action === "priceDrop" || b?.action === "rescue" || b?.action === "refreshPrice") return { action: b.action };
+  if (b?.action === "priceDrop" || b?.action === "priceRise" || b?.action === "rescue" || b?.action === "refreshPrice") {
+    return { action: b.action };
+  }
   if (b?.action === "repay" && MEMBER_NAMES.includes(b.member as MemberName)) {
     return { action: "repay", member: b.member as MemberName };
   }
@@ -40,9 +43,11 @@ export async function runAction(req: ActionRequest): Promise<ActionResult> {
   };
 
   switch (req.action) {
-    case "priceDrop": {
+    case "priceDrop":
+    case "priceRise": {
+      // Real oracle write on the test oracle (owner = demo). HF is then read back from the pool, never computed here.
       const current = await pub.readContract({ address: dep.oracle, abi: oracleAbi, functionName: "fiyat8" });
-      const next = (current * 90n) / 100n;
+      const next = req.action === "priceDrop" ? (current * 90n) / 100n : (current * 105n) / 100n;
       const { hash, receipt } = await send(demo, {
         address: dep.oracle,
         abi: oracleAbi,

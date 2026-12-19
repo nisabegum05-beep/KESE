@@ -85,7 +85,7 @@ export interface ProofDTO {
   rounds: { txHash: string; from: string | null; blockNumber: Big; time: Big | null }[];
 }
 
-export type ActionName = "priceDrop" | "refreshPrice" | "rescue" | "repay";
+export type ActionName = "priceDrop" | "priceRise" | "refreshPrice" | "rescue" | "repay";
 
 export type TxPhase =
   | { phase: "idle" }
