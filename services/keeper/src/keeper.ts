@@ -43,7 +43,7 @@ export class Keeper {
     this.pub = createPublicClient({ chain, transport: http(opts.rpcUrl) }) as PublicClient;
     this.wallet = createWalletClient({ chain, transport: http(opts.rpcUrl), account: this.account });
     this.dep = opts.deployment;
-    this.log = opts.log ?? ((m) => console.log(`[bekçi ${new Date().toISOString().slice(11, 19)}] ${m}`));
+    this.log = opts.log ?? ((m) => console.log(`[bekçi ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul" })}] ${m}`));
     this.pollMs = opts.pollMs ?? 1000;
   }
 
