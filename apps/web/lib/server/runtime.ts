@@ -1,7 +1,7 @@
 import "server-only";
-import { createWalletClient, type PublicClient, type WalletClient } from "viem";
+import { createPublicClient, createWalletClient, fallback, http, type PublicClient, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { chainFor, ANVIL_ID } from "@kese/shared/chains";
+import { chainFor, ANVIL_ID, MONAD_TESTNET_ID } from "@kese/shared/chains";
 import { createKesePublicClient, rpcTransport } from "@kese/shared/client";
 import { loadDeployment, type Deployment, type MemberName } from "@kese/shared/deployment";
 import { loadRootEnv, requireEnv } from "@kese/shared/env";
@@ -26,16 +26,23 @@ export function getRuntime(): Runtime {
   if (runtime) return runtime;
   loadRootEnv();
   const chainId = Number(process.env.CHAIN_ID ?? 10143);
-  const rpcUrl = chainId === ANVIL_ID ? (process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545") : requireEnv("RPC_URL");
+  const rpcSetting = chainId === ANVIL_ID ? (process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545") : requireEnv("RPC_URL");
+  // RPC_URL may list several endpoints separated by commas; a rate-limited one hands the request to the next.
+  const urls = rpcSetting.split(",").map((u) => u.trim()).filter(Boolean);
+  const rpcUrl = urls[0] ?? rpcSetting;
   const chain = chainFor(chainId, rpcUrl);
-  const transport = rpcTransport(rpcUrl);
+  const transport = urls.length > 1
+    ? fallback(urls.map((u) => http(u, { retryCount: 0, timeout: 15_000 })), { retryCount: 2, retryDelay: 400 })
+    : rpcTransport(rpcUrl);
   const demoPk = requireEnv("DEMO_PK") as `0x${string}`;
   const wallet = (pk: `0x${string}`) => createWalletClient({ chain, transport, account: privateKeyToAccount(pk) });
   const members = new Map<MemberName, WalletClient>();
   runtime = {
     chainId,
     deployment: loadDeployment(chainId),
-    publicClient: createKesePublicClient(chainId, rpcUrl),
+    publicClient: urls.length > 1
+      ? (createPublicClient({ chain, transport, batch: chainId === MONAD_TESTNET_ID ? { multicall: { wait: 16 } } : undefined }) as PublicClient)
+      : createKesePublicClient(chainId, rpcUrl),
     demo: wallet(demoPk),
     member: (name) => {
       let w = members.get(name);
