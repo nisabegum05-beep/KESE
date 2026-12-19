@@ -56,5 +56,5 @@ export function useKese() {
     [refresh],
   );
 
-  return { data, loadError, tx, run };
+  return { data, loadError, tx, run, refresh };
 }

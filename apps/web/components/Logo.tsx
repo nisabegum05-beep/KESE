@@ -1,11 +1,14 @@
-/** Small KESE mark: a drawstring pouch in copper. Static, hoisted outside components. */
-export function Logo({ size = 36 }: { size?: number }) {
+/**
+ * KESE mark: a flat, geometric pouch in two colours (copper body, navy neck) with a single-stroke
+ * drawstring knot. No illustration, no figure.
+ */
+export function Logo({ size = 40 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M17 13c2 2 12 2 14 0l-2 5H19z" fill="#d08a4e" />
-      <path d="M19 18h10c6 4 11 11 11 17 0 6-5 9-16 9S8 41 8 35c0-6 5-13 11-17z" fill="#b87333" />
-      <path d="M18 18c3 1.5 9 1.5 12 0" stroke="#f3e6d0" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <circle cx="31.5" cy="19" r="2" fill="#f3e6d0" />
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="logo-mark">
+      <path d="M17 7h14l-3 10H20z" fill="var(--navy)" />
+      <path d="M19 17h10l11 13-6 13H14L8 30z" fill="var(--copper)" />
+      <path d="M24 33l-4-4 4-4 4 4z" fill="var(--cream)" />
+      <path d="M13 18.5c7-3 15-3 22 0M24 17.5c-2 4-6 5-8 9" fill="none" stroke="var(--ink)" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }

@@ -1,4 +1,5 @@
-import { formatHf, formatTusd } from "@kese/shared/format";
+import { formatTusd } from "@kese/shared/format";
+import { formatRounded } from "@/lib/view";
 
 export interface HistoryExample {
   tx: string;
@@ -10,22 +11,22 @@ export interface HistoryExample {
   principal: string; // computed from the record with the contract formula
 }
 
-/** Read-only historical evidence from Monad mainnet. Clearly separated from the testnet demo. */
+/** Read-only historical evidence from Monad mainnet. Visually separated from the testnet demo. */
 export function HistoryCard({ h }: { h: HistoryExample }) {
   return (
     <section className="card history">
-      <span className="tag">Tarihsel veri · Monad mainnet · salt okunur</span>
-      <h3>Gerçek bir Neverland pozisyonu</h3>
+      <span className="history-tag">TARİHSEL VERİ · Monad mainnet · salt okunur</span>
       <p>
-        Blok {h.observedBlock.toLocaleString("tr-TR")}: borç {formatTusd(h.debt)} USDC, sağlık {formatHf(h.hf18, 4)}.
-        1,10 hedefi için gereken destek <strong>{formatTusd(h.principal)} USDC</strong>.
+        Neverland, blok <span className="num">{h.observedBlock}</span>: borç ≈ <span className="num">{formatRounded(h.debt, 6, 2)}</span> USDC, HF{" "}
+        <span className="num">{formatRounded(h.hf18, 18, 6)}</span>. 1,10 hedefi için hesaplanan R ={" "}
+        <strong className="num">{formatTusd(h.principal)}</strong> USDC.
       </p>
-      <p className="hint">
-        100 blok sonra likide edildi ({h.utc.replace("T", " ").slice(0, 16)} UTC,{" "}
+      <p className="muted">
+        Likidasyon {h.block - h.observedBlock} blok sonra ({h.utc.replace("T", " ").slice(0, 16)} UTC,{" "}
         <a href={`https://monadscan.com/tx/${h.tx}`} target="_blank" rel="noreferrer">
           işlem ↗
         </a>
-        ). KESE bu işlemi gerçekleştirmedi; bu kart yalnız ihtiyacın büyüklüğünü gösterir.
+        ). KESE bu işlemi gerçekleştirmedi.
       </p>
     </section>
   );

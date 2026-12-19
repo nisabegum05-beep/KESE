@@ -1,61 +1,114 @@
 import { memo } from "react";
 import { formatFixed, formatHf, formatTusd } from "@kese/shared/format";
 import { MEMBER_LABELS } from "@kese/shared/members";
-import type { MemberDTO } from "@/lib/types";
-import type { MemberStatus } from "@/lib/view";
+import { repaymentDue } from "@kese/shared/math";
+import type { EventDTO, MemberDTO } from "@/lib/types";
+import { ALLOWANCE, BAND_LABEL, CALLER_LABEL, dueIn, hfBand, pct, type CallerKind, type Chip } from "@/lib/view";
+import { TxLink } from "./TxLink";
 
-const ALLOWANCE = 500_000000n;
+type Rescued = Extract<EventDTO, { kind: "rescued" }>;
 
 interface Props {
+  chainId: number;
   member: MemberDTO;
-  status: MemberStatus;
-  initialCollateral: string | null;
-  canRepay: boolean;
+  chip: Chip;
+  rescue: Rescued | null;
+  rescueCaller: CallerKind | null;
+  now: number;
+  busy: boolean;
   repaying: boolean;
   onRepay: () => void;
 }
 
-function MemberCardImpl({ member: m, status, initialCollateral, canRepay, repaying, onRepay }: Props) {
-  const remaining = ALLOWANCE - BigInt(m.usedAllowance);
-  const collateralUnchanged = initialCollateral === null || initialCollateral === m.collateral;
+function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, now, busy, repaying, onRepay }: Props) {
+  const band = hfBand(m.hf);
+  const used = BigInt(m.usedAllowance);
+  const due = m.record.open ? repaymentDue(BigInt(m.record.amount)) : 0n;
+  const canPay = m.record.open && BigInt(m.walletTusd) >= due;
+  // Evidence-based only: compare the collateral recorded in the Yardım event with the current one.
+  const collateralSame = rescue ? rescue.collateral === m.collateral : null;
+
   return (
-    <article className={`card member tone-${status.tone}`}>
-      <header className="member-head">
-        <h2>{MEMBER_LABELS[m.name]}</h2>
-        <span className="badge">{m.rescueCount > 0 ? `${m.rescueCount}. destek geçmişi` : "İlk kez"}</span>
-      </header>
-      <div className="hf">
-        <span className="label">Sağlık</span>
-        <span className="hf-value">{formatHf(m.hf)}</span>
-      </div>
-      <dl className="facts">
-        <div>
-          <dt>Borç</dt>
-          <dd>{formatTusd(m.debt)} tUSD</dd>
+    <article className={`card member band-${band}`}>
+      <div className="member-left">
+        <div className="member-name">
+          <h2>{MEMBER_LABELS[m.name]}</h2>
+          <span className="member-no">#{m.number}</span>
         </div>
-        <div>
-          <dt>Teminat</dt>
-          <dd>
-            {formatFixed(m.collateral, 18, 2, 2)} WMON
-            <span className={collateralUnchanged ? "lock ok" : "lock warn"}>
-              {collateralUnchanged ? "🔒 satılmadı" : "değişti"}
+        <span className={`chip chip-${chip.tone}`}>{chip.text}</span>
+        <div className="hf-block">
+          <span className="hf-value num">{formatHf(m.hf)}</span>
+          <span className="hf-cap">HF · {BAND_LABEL[band]}</span>
+        </div>
+        <div className="hf-change num">
+          {rescue ? (
+            <>
+              önce {formatHf(rescue.hfBefore)} → sonra <strong>{formatHf(rescue.hfAfter)}</strong>
+            </>
+          ) : (
+            <span className="muted">henüz yardım almadı</span>
+          )}
+        </div>
+      </div>
+
+      <div className="member-right">
+        {chip.detail ? <p className="chip-detail">{chip.detail}</p> : null}
+        <dl className="facts">
+          <div>
+            <dt>Borç</dt>
+            <dd className="num">{formatTusd(m.debt)} tUSD</dd>
+          </div>
+          <div>
+            <dt>Teminat</dt>
+            <dd className="num">
+              {formatFixed(m.collateral, 18, 2, 2)} WMON
+              {collateralSame === true ? <span className="lock">🔒 miktar değişmedi</span> : null}
+              {collateralSame === false ? <span className="lock warn">miktar değişti</span> : null}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="allowance">
+          <div className="allowance-head">
+            <span>Kullanılan hak</span>
+            <span className="num">
+              {formatTusd(used)} / {formatTusd(ALLOWANCE)}
             </span>
-          </dd>
+          </div>
+          <div className="meter">
+            <div className="meter-fill copper" style={{ width: `${pct(used, ALLOWANCE)}%` }} />
+          </div>
         </div>
-        <div>
-          <dt>Kalan hak</dt>
-          <dd>{formatTusd(remaining)} tUSD</dd>
+
+        <div className="lasthelp">
+          {rescue ? (
+            <>
+              KESE <strong className="num">{formatTusd(rescue.amount)} tUSD</strong> ödedi · çağıran:{" "}
+              <span className={`callchip ${rescueCaller ?? "other"}`}>{CALLER_LABEL[rescueCaller ?? "other"]}</span> ·{" "}
+              <TxLink chainId={chainId} hash={rescue.txHash} compact />
+            </>
+          ) : (
+            <span className="muted">Son yardım yok</span>
+          )}
         </div>
-      </dl>
-      <div className="status">
-        <strong>{status.title}</strong>
-        {status.detail ? <p>{status.detail}</p> : null}
+
+        {m.record.open ? (
+          <div className="due">
+            <span className="num">
+              Vade <strong>{dueIn(m.record.dueAt, now)}</strong> · {formatTusd(due)} tUSD
+            </span>
+            {canPay ? null : <span className="nofunds">bakiye yetmiyor</span>}
+            <button
+              className="btn small"
+              onClick={onRepay}
+              disabled={busy || !canPay}
+              title={canPay ? undefined : `Cüzdan bakiyesi ${formatTusd(m.walletTusd)} tUSD, yetmiyor`}
+            >
+              {repaying ? "makbuz bekleniyor…" : "Öde"}
+            </button>
+          </div>
+        ) : null}
       </div>
-      {canRepay ? (
-        <button className="btn secondary" onClick={onRepay} disabled={repaying}>
-          {repaying ? "Ödeniyor…" : "Öde"}
-        </button>
-      ) : null}
     </article>
   );
 }

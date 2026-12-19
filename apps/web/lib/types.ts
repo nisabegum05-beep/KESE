@@ -74,6 +74,17 @@ export interface ApiState {
   events: EventDTO[];
 }
 
+/**
+ * /api/proof: read-only evidence for the "two separate callers" panel. Separate endpoint, so the
+ * /api/state shape stays unchanged. `from` is the signer of each kurtar() transaction, read from the chain.
+ */
+export interface ProofDTO {
+  latestBlock: Big;
+  latestTime: Big; // block timestamp, seconds
+  balances: { demo: Big; bekci: Big }; // MON, wei
+  rounds: { txHash: string; from: string | null; blockNumber: Big; time: Big | null }[];
+}
+
 export type ActionName = "priceDrop" | "refreshPrice" | "rescue" | "repay";
 
 export type TxPhase =

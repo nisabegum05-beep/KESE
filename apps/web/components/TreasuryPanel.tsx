@@ -1,46 +1,47 @@
 import { formatTusd } from "@kese/shared/format";
 import type { StateDTO } from "@/lib/types";
+import { pct } from "@/lib/view";
 
-function pct(part: bigint, whole: bigint): number {
-  if (whole <= 0n) return 0;
-  return Number((part * 10000n) / whole) / 100;
-}
-
-/** Treasury bar with the K0/2 repeat-rescue line, and a separate shared-risk budget bar. */
+/** Treasury with K0 and the half line (repeat-rescue threshold), plus the shared risk budget. */
 export function TreasuryPanel({ s }: { s: StateDTO }) {
   const k0 = BigInt(s.k0);
   const treasury = BigInt(s.treasury);
-  const scale = (k0 > treasury ? k0 : treasury) + k0 / 10n;
+  const scale = (k0 > treasury ? k0 : treasury) + k0 / 20n;
   const half = k0 / 2n;
   const used = BigInt(s.openRisk) + BigInt(s.realisedRisk);
   const budget = BigInt(s.riskBudget);
-  const belowHalf = treasury < half;
+  const belowHalf = treasury * 2n < k0;
+
   return (
     <section className="card treasury">
-      <div className="row-between">
-        <h3>Kasa</h3>
-        <span className="big">{formatTusd(treasury)} tUSD</span>
-      </div>
-      <div className="bar" role="img" aria-label={`Kasa ${formatTusd(treasury)} tUSD, yarı çizgi ${formatTusd(half)}`}>
-        <div className={`fill ${belowHalf ? "low" : ""}`} style={{ width: `${pct(treasury, scale)}%` }} />
-        <div className="halfline" style={{ left: `${pct(half, scale)}%` }}>
-          <span>yarı çizgi {formatTusd(half)}</span>
-        </div>
-      </div>
-      <p className="hint">
-        Başlangıç sermayesi {formatTusd(k0)} tUSD. Daha önce destek almış üyeye yeni destek için kasa yarı çizginin
-        üstünde olmalı.
-      </p>
-      <div className="row-between risk-head">
-        <h3>Ortak risk bütçesi</h3>
-        <span>
-          {formatTusd(used)} / {formatTusd(budget)} tUSD
+      <div className="treasury-head">
+        <span className="eyebrow">Kasa</span>
+        <span className="treasury-value num">
+          {formatTusd(treasury)} <small>tUSD</small>
         </span>
       </div>
-      <div className="bar thin">
-        <div className="fill risk" style={{ width: `${pct(used, budget)}%` }} />
+
+      <div className="tbar" role="img" aria-label={`Kasa ${formatTusd(treasury)} tUSD; yarı çizgi ${formatTusd(half)}; K0 ${formatTusd(k0)}`}>
+        <div className={`tbar-fill ${belowHalf ? "below" : ""}`} style={{ width: `${pct(treasury, scale)}%` }} />
+        <div className="tmark half" style={{ left: `${pct(half, scale)}%` }}>
+          <span>yarı çizgisi {formatTusd(half)}</span>
+        </div>
+        <div className="tmark k0" style={{ left: `${pct(k0, scale)}%` }}>
+          <span>K0 {formatTusd(k0)}</span>
+        </div>
       </div>
-      <p className="hint">Katkıyı aşan yardımların toplamı. Kasada nakit olsa bile dolarsa yeni yardım bekler.</p>
+      <p className="hint">Daha önce yardım alan üye, ancak kasa yarı çizgisinin üstündeyse tekrar yardım alır.</p>
+
+      <div className="risk-head">
+        <span className="eyebrow">Ortak risk</span>
+        <span className="num">
+          {formatTusd(used)} / {formatTusd(budget)} tUSD <span className="muted">(K0 × %10)</span>
+        </span>
+      </div>
+      <div className="meter">
+        <div className="meter-fill red" style={{ width: `${pct(used, budget)}%` }} />
+      </div>
+      <p className="hint">Açık + kesinleşmiş risk. Bütçe dolarsa kasada nakit olsa bile yeni yardım bekler.</p>
     </section>
   );
 }

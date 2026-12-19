@@ -57,6 +57,11 @@ export function addReceiptLogs(dep: Deployment, logs: Log[]): KeseEvent[] {
   return decoded;
 }
 
+/** Events already collected (no RPC call). Used by /api/proof so it never adds a second log scan. */
+export function storedEvents(dep: Deployment): KeseEvent[] {
+  return [...load(dep).events.values()];
+}
+
 export async function scanRecent(client: PublicClient, dep: Deployment, latest: bigint): Promise<KeseEvent[]> {
   const s = load(dep);
   const windowStart = latest > MAX_RANGE ? latest - MAX_RANGE : 0n;
