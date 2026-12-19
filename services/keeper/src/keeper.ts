@@ -1,7 +1,8 @@
-import { createPublicClient, createWalletClient, http, type Hash, type PublicClient, type WalletClient } from "viem";
+import { createWalletClient, type Hash, type PublicClient, type WalletClient } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { keseAbi } from "@kese/shared/abi";
 import { chainFor, txUrl } from "@kese/shared/chains";
+import { createKesePublicClient, rpcTransport } from "@kese/shared/client";
 import { MEMBER_LABELS, memberNameOf, type Deployment } from "@kese/shared/deployment";
 import { decodeKeseLogs } from "@kese/shared/events";
 import { formatHf, formatTusd } from "@kese/shared/format";
@@ -40,8 +41,8 @@ export class Keeper {
   constructor(opts: KeeperOptions) {
     const chain = chainFor(opts.deployment.chainId, opts.rpcUrl);
     this.account = privateKeyToAccount(opts.privateKey);
-    this.pub = createPublicClient({ chain, transport: http(opts.rpcUrl) }) as PublicClient;
-    this.wallet = createWalletClient({ chain, transport: http(opts.rpcUrl), account: this.account });
+    this.pub = createKesePublicClient(opts.deployment.chainId, opts.rpcUrl);
+    this.wallet = createWalletClient({ chain, transport: rpcTransport(opts.rpcUrl), account: this.account });
     this.dep = opts.deployment;
     this.log = opts.log ?? ((m) => console.log(`[bekçi ${new Date().toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul" })}] ${m}`));
     this.pollMs = opts.pollMs ?? 1000;
@@ -90,8 +91,10 @@ export class Keeper {
       this.lastIdle = "";
       this.log(`uygun aday ${d2.eligible} · kurtar() gönderiliyor`);
       const hash = await this.wallet.writeContract(request);
-      await this.report(hash);
+      // From here the transaction is on its way; a flaky RPC must not be reported as a failed rescue.
+      this.log(`gönderildi: ${txUrl(this.dep.chainId, hash) ?? hash}`);
       this.failures = 0;
+      await this.report(hash);
       return d2;
     } catch (e) {
       this.failures++;
@@ -104,8 +107,20 @@ export class Keeper {
   }
 
   private async report(hash: Hash): Promise<void> {
-    const receipt = await this.pub.waitForTransactionReceipt({ hash });
     const link = txUrl(this.dep.chainId, hash) ?? hash;
+    let receipt: Awaited<ReturnType<PublicClient["waitForTransactionReceipt"]>> | null = null;
+    for (let attempt = 1; attempt <= RECEIPT_ATTEMPTS && !receipt; attempt++) {
+      try {
+        receipt = await this.pub.waitForTransactionReceipt({ hash, pollingInterval: 1000, timeout: 60_000 });
+      } catch (e) {
+        this.log(`makbuz okunamadı (${attempt}/${RECEIPT_ATTEMPTS}): ${shortError(e)}`);
+        await sleep(1500 * attempt);
+      }
+    }
+    if (!receipt) {
+      this.log(`makbuz doğrulanamadı; işlem gönderildi, zincirden kontrol edin: ${link}`);
+      return;
+    }
     if (receipt.status !== "success") {
       this.log(`işlem başarısız: ${link}`);
       return;
@@ -137,6 +152,8 @@ export class Keeper {
     this.log(text);
   }
 }
+
+const RECEIPT_ATTEMPTS = 4;
 
 function shortError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);

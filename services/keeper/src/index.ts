@@ -9,6 +9,8 @@ const keeper = new Keeper({
   rpcUrl,
   deployment: loadDeployment(chainId),
   privateKey: requireEnv("BEKCI_PK") as `0x${string}`,
+  // Public testnet RPCs rate-limit aggressive polling; local Anvil can be polled every second.
+  pollMs: Number(process.env.KEEPER_POLL_MS ?? (chainId === 31337 ? 1000 : 2000)),
 });
 
 keeper.start();
