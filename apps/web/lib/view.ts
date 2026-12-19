@@ -162,7 +162,7 @@ export function puppetSpeech(m: MemberDTO, preview: PreviewDTO | null, k0: strin
   if (preview === null) return `Fiyat bayat; sözleşme şu an kimseyi değerlendirmiyor. ${name} için karar yok.`;
   const p = previewEntry(m, preview);
   if (p) {
-    if (p.reason === ELIGIBLE) return `Sıra ${name} için geldi: sözleşme kese açılınca ${formatTusd(p.amount)} tUSD verecek. Henüz işlem değil.`;
+    if (p.reason === ELIGIBLE) return `Üyeyi ben seçemem. Sıra ${name} için geldi: sözleşme kese açılınca ${formatTusd(p.amount)} tUSD verecek. Henüz işlem değil.`;
     const atEval = previewTreasury(preview, treasury).get(m.address.toLowerCase()) ?? BigInt(treasury);
     if (p.reason === 4) {
       return `${name} için seçim benim değil. Sözleşme diyor ki: tekrar eşiği. Kasa ${formatTusd(atEval)}, gereken ${formatTusd(BigInt(k0) / 2n)}.`;
@@ -170,7 +170,7 @@ export function puppetSpeech(m: MemberDTO, preview: PreviewDTO | null, k0: strin
     return `${name} için seçim benim değil. Sözleşme diyor ki: ${decision(p.reason).label}.`;
   }
   if (m.record.open) {
-    return `${name} destek aldı; yeni yardımdan önce ${formatTusd(repaymentDue(BigInt(m.record.amount)))} tUSD geri ödemeli.`;
+    return `Seçimi sözleşme yapar. ${name} için tara() listesinde karar yok. Açık kaydı için ${formatTusd(repaymentDue(BigInt(m.record.amount)))} tUSD geri ödemeli.`;
   }
   return `${name} şu an tara() listesinde değil: HF ${formatHf(m.hf)} (${BAND_LABEL[hfBand(m.hf)]}).`;
 }

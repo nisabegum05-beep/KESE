@@ -1,5 +1,5 @@
-import type { ApiState, EventDTO, MemberDTO } from "@/lib/types";
-import { CALLER_LABEL, feedRows, nameOf } from "@/lib/view";
+import type { ApiState, EventDTO, MemberDTO, ProofDTO } from "@/lib/types";
+import { CALLER_LABEL, callerKind, feedRows, nameOf } from "@/lib/view";
 import { TxLink } from "./TxLink";
 
 interface Props {
@@ -7,12 +7,20 @@ interface Props {
   events: EventDTO[];
   members: MemberDTO[];
   k0: string;
+  proof: ProofDTO | null;
   addresses: ApiState["addresses"];
 }
 
 /** Round-by-round decisions decoded from receipts and logs, newest first. */
-export function DecisionFeed({ chainId, events, members, k0, addresses }: Props) {
+export function DecisionFeed({ chainId, events, members, k0, addresses, proof }: Props) {
   const rows = feedRows(events, k0, addresses);
+  const callers = new Map<string, string>();
+  for (const round of proof?.rounds ?? []) {
+    if (round.from) callers.set(round.txHash, round.from);
+  }
+  for (const event of events) {
+    if (event.kind === "rescued") callers.set(event.txHash, event.caller);
+  }
   const who = (a: string) => nameOf(members, a);
   return (
     <section className="card feed">
@@ -33,7 +41,12 @@ export function DecisionFeed({ chainId, events, members, k0, addresses }: Props)
                 ) : null}
                 {r.kind === "deferred" ? (
                   <>
-                    Tur {r.round} · <strong>{who(r.member)}</strong> bekledi: {r.reason}
+                    Tur {r.round} · <strong>{who(r.member)}</strong> bekledi: {r.reason}{" "}
+                    {callers.has(r.txHash) && (
+                      <span className={`callchip ${callerKind(callers.get(r.txHash), addresses)}`}>
+                        {CALLER_LABEL[callerKind(callers.get(r.txHash), addresses)]}
+                      </span>
+                    )}
                   </>
                 ) : null}
                 {r.kind === "repaid" ? (

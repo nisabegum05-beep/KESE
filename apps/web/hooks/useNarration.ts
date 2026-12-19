@@ -4,6 +4,7 @@ import { formatTusd, shortAddress } from "@kese/shared/format";
 import { decision } from "@kese/shared/reasons";
 import type { MemberName } from "@kese/shared/members";
 import type { ApiState, EventDTO, TxPhase } from "@/lib/types";
+import { usePriceDrop } from "./usePriceDrop";
 import { callerKind, nameOf } from "@/lib/view";
 
 export interface Notice {
@@ -50,6 +51,7 @@ function narrate(events: EventDTO[], data: ApiState): Notice[] {
 }
 
 export function useNarration(data: ApiState | null, tx: TxPhase) {
+  const drop = usePriceDrop(data);
   const seen = useRef(new Set<string>());
   const deployment = useRef("");
   const [queue, setQueue] = useState<Notice[]>([]);
@@ -76,7 +78,11 @@ export function useNarration(data: ApiState | null, tx: TxPhase) {
       seen.current.add(tx.hash);
       notes.unshift({ key: tx.hash, txHash: tx.hash, target: "price", text: "Test fiyatı %10 düştü." });
     }
+    if (drop && !seen.current.has(drop.key)) {
+      seen.current.add(drop.key);
+      notes.unshift(drop);
+    }
     if (notes.length) setQueue(q => [...q, ...notes].slice(0, 3));
-  }, [data, tx]);
-  return { notice: queue[0], next };
+  }, [data, tx, drop]);
+  return { notice: queue[0], next, drop };
 }

@@ -29,7 +29,7 @@ export function Dashboard({ history }: { history: HistoryExample }) {
   const pageRef = useRef<HTMLElement>(null);
   const homeRef = useRef<HTMLDivElement>(null);
 
-  const { notice, next } = useNarration(data, tx);
+  const { notice, next, drop } = useNarration(data, tx);
 
   const speech = useCallback(
     (name: MemberName) => {
@@ -84,7 +84,7 @@ export function Dashboard({ history }: { history: HistoryExample }) {
         </section>
 
         <section className="col center" aria-label="Kese">
-          <KeseMerkez chainId={chainId} s={s} events={events} addresses={addresses} now={now} tx={tx} />
+          <KeseMerkez chainId={chainId} s={s} events={events} addresses={addresses} now={now} tx={tx} dropHash={drop?.txHash} />
           <ActionPanel chainId={chainId} s={s} tx={tx} run={(a, m) => void run(a, m)} />
         </section>
 
@@ -94,7 +94,7 @@ export function Dashboard({ history }: { history: HistoryExample }) {
       </div>
 
       <div className="bottom">
-        <DecisionFeed chainId={chainId} events={events} members={s.members} k0={s.k0} addresses={addresses} />
+        <DecisionFeed proof={proof} chainId={chainId} events={events} members={s.members} k0={s.k0} addresses={addresses} />
         <HistoryCard h={history} />
       </div>
 

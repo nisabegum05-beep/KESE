@@ -7,7 +7,7 @@ import { ago, callerKind, nameOf, pct } from "@/lib/view";
 import { PreviewBox } from "./PreviewBox";
 import { TxLink } from "./TxLink";
 
-/** Flat kilim-patterned pouch. The pattern stays on the body rim; the treasury panel above it is opaque. */
+/** The woven strip is confined to the mouth of the pouch. */
 function PouchSvg() {
   return (
     <svg className="pouch-svg" viewBox="0 0 400 420" aria-hidden="true" preserveAspectRatio="none">
@@ -63,7 +63,7 @@ function ringNodes(s: StateDTO, events: EventDTO[], addresses: ApiState["address
     },
     {
       key: "manual",
-      title: "Yardım · elle",
+      title: "Yardım",
       value: manual ? `${nameOf(s.members, manual.member)} ${formatTusd(manual.amount)} tUSD` : null,
       sub: manual ? `Tur ${manual.round}` : null,
       txHash: manual?.txHash ?? null,
@@ -116,9 +116,10 @@ interface Props {
   addresses: ApiState["addresses"];
   now: number;
   tx: TxPhase;
+  dropHash?: string;
 }
 
-export function KeseMerkez({ chainId, s, events, addresses, now, tx }: Props) {
+export function KeseMerkez({ chainId, s, events, addresses, now, tx, dropHash }: Props) {
   const k0 = BigInt(s.k0);
   const treasury = BigInt(s.treasury);
   const scale = (k0 > treasury ? k0 : treasury) + k0 / 20n;
@@ -130,6 +131,10 @@ export function KeseMerkez({ chainId, s, events, addresses, now, tx }: Props) {
   // Price-drop receipts are known only for transactions sent from this page.
   const priceTx = tx.phase === "confirmed" && (tx.action === "priceDrop" || tx.action === "refreshPrice") ? tx.hash : null;
   const nodes = ringNodes(s, events, addresses, now, priceTx);
+  if (dropHash || (tx.phase === "confirmed" && tx.action === "priceDrop")) {
+    const price = nodes.find(n => n.key === "price");
+    if (price) { price.title = "Fiyat düştü"; price.txHash = tx.phase === "confirmed" && tx.action === "priceDrop" ? tx.hash : dropHash ?? null; }
+  }
   const glow = useGlow(nodes);
 
   return (

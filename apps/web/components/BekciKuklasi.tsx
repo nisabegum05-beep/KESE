@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MemberName } from "@kese/shared/members";
 import type { Notice } from "@/hooks/useNarration";
 import { TxLink } from "./TxLink";
@@ -36,7 +36,7 @@ export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, sp
   const dragOffset = useRef<Pos | null>(null);
   const watch = dragPos || inspect ? undefined : notice;
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const slot = homeRef.current;
     const container = containerRef.current;
     if (!slot || !container) return;
@@ -145,8 +145,12 @@ export function PuppetSvg() {
     <svg viewBox="0 0 130 178" width="126" height="168" className="kukla-svg" aria-hidden="true">
       <defs>
         <radialGradient id={id+"halo"}><stop stopColor="#ffce76" stopOpacity=".66"/><stop offset="1" stopColor="#ffce76" stopOpacity="0"/></radialGradient>
+        <pattern id={id+"grain"} width="4" height="5" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="2" r=".48" fill="#513528" opacity=".23"/>
+          <path d="m2 4 1-.4" stroke="#fff2d9" opacity=".25" strokeWidth=".6"/>
+        </pattern>
         <pattern id={id+"coat"} width="13" height="16" patternUnits="userSpaceOnUse">
-          <rect width="13" height="16" fill="#a53631"/><path d="m6 2 2.5 3L6 8 3.5 5Z" fill="#eac388"/><circle cx="12" cy="13" r=".8" fill="#efcba1"/>
+          <rect width="13" height="16" fill="#a53631"/><path d="m6 2 2.5 3L6 8 3.5 5Z" fill="#eac388"/><circle cx="12" cy="13" r=".8" fill="#efcba1"/><rect width="13" height="16" fill={`url(#${id}grain)`}/>
         </pattern>
       </defs>
       <ellipse cx="63" cy="94" rx="64" ry="83" fill={`url(#${id}halo)`}/>
