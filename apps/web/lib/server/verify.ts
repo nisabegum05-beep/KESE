@@ -3,7 +3,7 @@ import {verifyHistory} from "./verifyHistory";
 import {createPublicClient,fallback,http,getAbiItem,parseEventLogs} from "viem";
 import {formatFixed,formatTusd} from "@kese/shared/format";
 import {memberNameOf} from "@kese/shared/deployment";
-import {MEMBER_LABELS} from "@kese/shared/members";
+import {DISPLAY_NAME as MEMBER_LABELS} from "@/lib/names";
 import {keseAbi,lendingPoolAbi} from "@kese/shared/abi";
 import {chainFor,addressUrl,txUrl} from "@kese/shared/chains";
 import {loadRootEnv} from "@kese/shared/env";

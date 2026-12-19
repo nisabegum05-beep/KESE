@@ -46,7 +46,7 @@ export function Dashboard({history}:{history:HistoryExample}){
     <header className="story-top"><img src="/kese-logo.png" alt="KESE" width="156"/><span className="netbadge">{chainId===10143?"Monad testnet":"Yerel Anvil"}</span>
     <button className="story-link" onClick={()=>document.querySelector<HTMLDialogElement>("#kese-intro")?.showModal()}>KESE nedir?</button>
     <button className="btn secondary" onClick={()=>setPanel("proofs")}>Kanıtlar</button></header>
-    <h1>Kasada para varken <em>Ayşe</em> neden bekliyor?</h1>
+    <h1>Kasada para varken <em>Begüm</em> neden bekliyor?</h1>
     <div className="story-stage"><section className="story-members">{s.members.map(m=><MemberCard key={m.name} m={m} s={s} now={now} busy={tx.phase==="pending"} pay={()=>void run("repay",m.name)}/>)}</section>
     <section className="story-center"><KeseMerkez s={s}/><ActionPanel chainId={chainId} s={s} tx={tx} run={(a,m)=>void run(a,m)}/><p className="story-result">{result}</p></section>
     <aside className="story-keeper"><div className="story-home" ref={homeRef}/><h2>Bekçi</h2><small>Üye kartına sürükle</small></aside></div>
