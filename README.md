@@ -1,6 +1,6 @@
 # KESE · Ahilik dayanışma sandığı, Monad üzerinde
 
-> **Monad testnet · chain 10143 · KESE [`0x2dC9137D7BeEa80869CF10dB1d87770eea067886`](https://testnet.monadscan.com/address/0x2dC9137D7BeEa80869CF10dB1d87770eea067886)**
+> **Monad testnet · chain 10143 · KESE [`0x5aef702751359c0133257f9b5f23E1f552414bCA`](https://testnet.monadscan.com/address/0x5aef702751359c0133257f9b5f23E1f552414bCA)**
 > **Canlı arayüz (salt okunur): https://kese-beta.vercel.app**
 > Bu repo Monad Blitz Kayseri v2 sırasında, 19 Aralık 2026'da yazıldı. Etkinlikten önce hazır olanlar [en sonda](#etkinlik-öncesi-ve-sırasında) açıklanıyor.
 
@@ -214,14 +214,14 @@ Kanıtlar panelindeki "Tarihsel hesap" bu borcu ana ağ arşivinden yeniden okur
 
 ## Canlı demo (Monad testnet)
 
-Güncel sahne, v3 ([contracts/deployments/10143.json](contracts/deployments/10143.json)):
+Güncel sahne, v4 ([contracts/deployments/10143.json](contracts/deployments/10143.json)):
 
 | Sözleşme | Adres |
 |---|---|
-| KESE | `0x2dC9137D7BeEa80869CF10dB1d87770eea067886` |
-| Test borç havuzu | `0x9691c827D7dfB38c88b7d3F71679CD8bc261B57D` |
-| Test oracle | `0x0981cB9CA336Dca3E00aD13B2A4aF52841F8C123` |
-| tUSD | `0xA7818119249A52c67Fb9abE19D0a1A7C1dFE1449` |
+| KESE | `0x5aef702751359c0133257f9b5f23E1f552414bCA` |
+| Test borç havuzu | `0x015fcF64728DDa16E78958F982bBc9370f3A3457` |
+| Test oracle | `0x17cc506C75c8CC4562a6068413c7686d857B66eA` |
+| tUSD | `0x23D21a4dE2ABB2637ff0cCb716F7B4ed09Ae88b6` |
 | Demo (elle çağıran) | `0xF81c7D83ba4709C71003D9cfD48557c9599f7B96` |
 | Bekçi | `0x000E2ba558Eb0dF399C27ecFe68b690F33217d3d` |
 
@@ -242,6 +242,10 @@ sequenceDiagram
   D->>K: kurtar(), Tur 2
   K->>H: repay Begüm 80
 ```
+
+v4 başlangıcı (zincirden okundu): kasa 300, fiyat 1,00, açık kayıt yok. Begüm'ün önceki dönemden 1 yardımı ve 300 kullanılmış hakkı var; Sude ve Feyza ilk kez. Feyza'nın cüzdanında geri ödeme için 91 tUSD var.
+
+Önceki sahne v3'ün turları (KESE `0x2dC9137D7BeEa80869CF10dB1d87770eea067886`, kayıt: [contracts/deployments/10143-v3.json](contracts/deployments/10143-v3.json)):
 
 | Tur | Tx | Sonuç |
 |---|---|---|
@@ -316,7 +320,7 @@ Son çalıştırma: 19 Aralık 2026, 74 testin 74'ü geçti.
 ## Bilinen sınırlar
 
 - Fiyat, borç ve teminat test mock'larından gelir. Gerçek bir borç protokolüne bağlı değildir.
-- v3'te bekçi henüz işlem göndermedi, bu yüzden "Bekçi ayrı adres" doğrulaması v3'te başarısız görünür. Bekçinin turu v2'dedir.
+- v3'te ve v4'te bekçi henüz işlem göndermedi; bekçi bir tur gönderene kadar "Bekçi ayrı adres" doğrulaması başarısız görünür. Bekçinin gönderdiği tur v2'dedir.
 - v3'te Begüm ve Sude'nin açık kaydı var ve cüzdanlarında tUSD yok, bu yüzden **Öde** kapalıdır. Feyza daha önce yardım aldı; kasa 149,70 ile yarı çizginin (150,00) altında olduğundan yeni yardım için bekler.
 - **Geri ödememe teşviki çözülmedi.** Örnek: 126 alan üyenin borcu 127,26'dır. Diğerleri sorunsuzsa ve o öderse dönem sonu payı 100,21 olur. Üyeliğin başka bir değeri yoksa ödemeyip payından vazgeçmek ona 27,05 daha avantajlı olabilir. Gerçek para için tahsilat ve kimlik teşvikleri gerekir.
 - İlk yardım önceliği, aynı şokta en riskli üyeyi bekletebilir. Kural ilk kez destek alacakları öne alır; en çok kişiyi kurtarmayı garanti etmez.
