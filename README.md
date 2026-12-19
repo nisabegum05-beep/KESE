@@ -1,6 +1,8 @@
-# KESE · Ahilik dayanışma sandığı, Monad üzerinde
+# KESE · Anadolu Ahilik dayanışma sandığı
 
 > **Monad testnet · chain 10143 · KESE [`0x5aef702751359c0133257f9b5f23E1f552414bCA`](https://testnet.monadscan.com/address/0x5aef702751359c0133257f9b5f23E1f552414bCA)**
+
+
 > **Canlı arayüz (salt okunur): https://kese-beta.vercel.app**
 > Bu repo Monad Blitz Kayseri v2 sırasında, 19 Aralık 2026'da yazıldı. Etkinlikten önce hazır olanlar [en sonda](#etkinlik-öncesi-ve-sırasında) açıklanıyor.
 
