@@ -13,6 +13,7 @@ import {ILendingPool} from "../src/interfaces/ILendingPool.sol";
 contract Sahne is Script {
     uint256 constant SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
     uint256 constant UYE_GAZ = 0.2 ether; // her üyeye gaz için test MON
+    uint256 constant UYE_GAZ_ALT = 0.05 ether; // top up only below this (Monad rejected small top-up transfers)
     uint256 constant DONEM = 30 days;
 
     function uyeAnahtari(uint256 demoPk, string memory ad) public pure returns (uint256) {
@@ -53,7 +54,7 @@ contract Sahne is Script {
         for (uint256 i; i < 3; i++) {
             havuz.pozisyonKur(uye[i], teminat[i], borc[i]);
             tusd.mint(uye[i], i == 2 ? 191e6 : 100e6); // Mehmet'e ayrıca 91 tUSD
-            if (uye[i].balance < UYE_GAZ) payable(uye[i]).transfer(UYE_GAZ - uye[i].balance);
+            if (uye[i].balance < UYE_GAZ_ALT) payable(uye[i]).transfer(UYE_GAZ - uye[i].balance);
         }
         vm.stopBroadcast();
     }
