@@ -25,12 +25,17 @@ function fileFor(dep: Deployment) {
   return join(process.cwd(), `.kese-events-${dep.chainId}-${dep.kese.toLowerCase()}.json`);
 }
 
+/** Committed snapshot of decoded public chain events; lets a fresh deployment (e.g. Vercel) start with the timeline. */
+function seedFor(dep: Deployment) {
+  return join(process.cwd(), "seed", `events-${dep.chainId}-${dep.kese.toLowerCase()}.json`);
+}
+
 function load(dep: Deployment): Store {
   const key = `${dep.chainId}:${dep.kese}`;
   if (store?.key === key) return store;
   store = { key, lastScanned: 0n, events: new Map() };
-  const f = fileFor(dep);
-  if (existsSync(f)) {
+  const f = [fileFor(dep), seedFor(dep)].find((p) => existsSync(p));
+  if (f) {
     const saved = JSON.parse(readFileSync(f, "utf8"), (_k, v) =>
       typeof v === "string" && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v,
     ) as { lastScanned: bigint; events: KeseEvent[] };
@@ -44,7 +49,11 @@ function persist(dep: Deployment, s: Store) {
   const body = JSON.stringify({ lastScanned: s.lastScanned, events: [...s.events.values()] }, (_k, v) =>
     typeof v === "bigint" ? `${v}n` : v,
   );
-  writeFileSync(fileFor(dep), body);
+  try {
+    writeFileSync(fileFor(dep), body);
+  } catch {
+    // Read-only filesystem (Vercel): keep the timeline in memory only.
+  }
 }
 
 const id = (e: KeseEvent) => `${e.txHash}:${e.logIndex}`;

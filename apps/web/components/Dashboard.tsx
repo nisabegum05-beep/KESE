@@ -54,7 +54,7 @@ export function Dashboard({history}:{history:HistoryExample}){
     <BekciKuklasi chainId={chainId} containerRef={pageRef} homeRef={homeRef} order={[...MEMBER_NAMES]} labels={DISPLAY_NAME} speech={speech} notice={notice} onNext={next}/>
     {panel && <StoryDrawer panel={panel} select={setPanel} close={()=>setPanel(null)}>
       {panel==="proofs" && <section className="proof-context"><AddressLink chainId={chainId} address={addresses.kese}/> · Blok {s.blockNumber} · WMON {formatPrice8(s.price8)} $
-      {s.priceStale && <button disabled={tx.phase==="pending"} onClick={()=>void run("refreshPrice")}>Fiyatı tazele</button>}<ProofList/></section>}
+      {s.priceStale && <button disabled={tx.phase==="pending"||Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV)} onClick={()=>void run("refreshPrice")}>Fiyatı tazele</button>}<ProofList/></section>}
       {panel==="flow" && <DecisionFeed chainId={chainId} events={events} members={s.members} k0={s.k0} addresses={addresses} proof={proof}/>}
       {panel==="history" && <HistoryCard h={history}/>}
       {panel==="rules" && <><h3>Tekrar yardım eşiği</h3><p>Kasa {formatTusd(BigInt(s.k0)/2n)} tUSD veya üzerindeyken daha önce yardım alan üyeler yeniden değerlendirilebilir.</p>

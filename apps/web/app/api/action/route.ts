@@ -1,9 +1,11 @@
 import { parseAction, runAction } from "@/lib/server/actions";
 import { jsonResponse } from "@/lib/server/json";
+import { getRuntime, READ_ONLY_MESSAGE } from "@/lib/server/runtime";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (getRuntime().readOnly) return jsonResponse({ error: READ_ONLY_MESSAGE }, 403);
   let req;
   try {
     req = parseAction(await request.json());
