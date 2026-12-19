@@ -13,3 +13,4 @@ web/.next/
 web/out/
 *.log
 .DS_Store
+contracts/deployments/31337.json
