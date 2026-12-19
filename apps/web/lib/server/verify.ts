@@ -1,4 +1,5 @@
 import "server-only";
+import {verifyHistory} from "./verifyHistory";
 import {createPublicClient,fallback,http,getAbiItem,parseEventLogs} from "viem";
 import {formatFixed,formatTusd} from "@kese/shared/format";
 import {memberNameOf} from "@kese/shared/deployment";
@@ -11,11 +12,12 @@ import {storedEvents} from "./eventLog";
 import type {Claim,Evidence} from "../claims";
 
 export async function verify(id:Claim):Promise<Evidence> {
+  if(id==="g")return verifyHistory();
   loadRootEnv();
   const network=Number(process.env.CHAIN_ID??10143);
   const dep=loadDeployment(network), chain=chainFor(network);
-  const urls=[...new Set([network===31337?process.env.LOCAL_RPC_URL:process.env.RPC_URL,...chain.rpcUrls.default.http].filter((u):u is string=>!!u))];
-  const client=createPublicClient({chain,transport:fallback(urls.map(u=>http(u,{retryCount:0,timeout:7000})),{retryCount:1}),batch:{multicall:true}});
+  const urls=[...new Set([network===31337?process.env.LOCAL_RPC_URL:process.env.RPC_URL,...chain.rpcUrls.default.http,...(network===10143?["https://rpc-testnet.monadinfra.com","https://rpc.ankr.com/monad_testnet"]:[])].filter((u):u is string=>!!u))];
+  const client=createPublicClient({chain,transport:fallback(urls.map(u=>http(u,{batch:true,retryCount:0,timeout:6000})),{retryCount:1}),batch:{multicall:true}});
   const [chainId,head]=await Promise.all([client.getChainId(),client.getBlock()]);
   const blockNumber=head.number;
   const lines:string[]=[], links:Evidence["links"]=[];

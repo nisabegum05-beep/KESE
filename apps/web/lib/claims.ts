@@ -5,6 +5,7 @@ export const claims = {
   d:"Borç gerçekten azaldı",
   e:"Kasa hesabı tutuyor",
   f:"Bekçi ayrı adres",
+  g:"Tarihsel hesap",
 };
 export type Claim = keyof typeof claims;
 export interface Evidence {
