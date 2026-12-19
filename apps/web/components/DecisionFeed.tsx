@@ -47,6 +47,7 @@ export function DecisionFeed({ chainId, events, members, k0, addresses }: Props)
                   </>
                 ) : null}
               </span>
+              <span className="feed-src">kaynak: sözleşme olayı</span>
               <TxLink chainId={chainId} hash={r.txHash} />
             </li>
           ))}

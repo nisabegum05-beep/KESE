@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { formatFixed, formatHf, formatTusd } from "@kese/shared/format";
-import { MEMBER_LABELS } from "@kese/shared/members";
+import { DISPLAY_NAME as MEMBER_LABELS } from "@/lib/names";
 import { repaymentDue } from "@kese/shared/math";
 import type { EventDTO, MemberDTO } from "@/lib/types";
 import { ALLOWANCE, BAND_LABEL, CALLER_LABEL, dueIn, hfBand, pct, type CallerKind, type Chip } from "@/lib/view";
@@ -14,13 +14,14 @@ interface Props {
   chip: Chip;
   rescue: Rescued | null;
   rescueCaller: CallerKind | null;
+  repaid: Extract<EventDTO, { kind: "repaid" }> | null;
   now: number;
   busy: boolean;
   repaying: boolean;
   onRepay: () => void;
 }
 
-function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, now, busy, repaying, onRepay }: Props) {
+function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, repaid, now, busy, repaying, onRepay }: Props) {
   const band = hfBand(m.hf);
   const used = BigInt(m.usedAllowance);
   const due = m.record.open ? repaymentDue(BigInt(m.record.amount)) : 0n;
@@ -29,13 +30,15 @@ function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, now, b
   const collateralSame = rescue ? rescue.collateral === m.collateral : null;
 
   return (
-    <article className={`card member band-${band}`}>
-      <div className="member-left">
+    <article className={`card member band-${band}`} data-member={m.name}>
+      <div className="member-head">
         <div className="member-name">
           <h2>{MEMBER_LABELS[m.name]}</h2>
           <span className="member-no">#{m.number}</span>
         </div>
         <span className={`chip chip-${chip.tone}`}>{chip.text}</span>
+      </div>
+      <div className="member-left">
         <div className="hf-block">
           <span className="hf-value num">{formatHf(m.hf)}</span>
           <span className="hf-cap">HF · {BAND_LABEL[band]}</span>
@@ -49,6 +52,8 @@ function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, now, b
             <span className="muted">henüz yardım almadı</span>
           )}
         </div>
+        {collateralSame === true ? <span className="lock">🔒 teminat miktarı değişmedi</span> : null}
+        {collateralSame === false ? <span className="lock warn">teminat miktarı değişti</span> : null}
       </div>
 
       <div className="member-right">
@@ -62,8 +67,6 @@ function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, now, b
             <dt>Teminat</dt>
             <dd className="num">
               {formatFixed(m.collateral, 18, 2, 2)} WMON
-              {collateralSame === true ? <span className="lock">🔒 miktar değişmedi</span> : null}
-              {collateralSame === false ? <span className="lock warn">miktar değişti</span> : null}
             </dd>
           </div>
         </dl>
@@ -95,7 +98,7 @@ function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, now, b
         {m.record.open ? (
           <div className="due">
             <span className="num">
-              Vade <strong>{dueIn(m.record.dueAt, now)}</strong> · {formatTusd(due)} tUSD
+              Vade <strong>{dueIn(m.record.dueAt, now)}</strong>
             </span>
             {canPay ? null : <span className="nofunds">bakiye yetmiyor</span>}
             <button
@@ -106,6 +109,12 @@ function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, now, b
             >
               {repaying ? "makbuz bekleniyor…" : "Öde"}
             </button>
+          </div>
+        ) : null}
+        {!m.record.open && repaid ? (
+          <div className="repaid-line">
+            ✓ sandığa geri ödedi · <span className="num">{formatTusd(repaid.amount)} tUSD</span> ·{" "}
+            <TxLink chainId={chainId} hash={repaid.txHash} compact />
           </div>
         ) : null}
       </div>

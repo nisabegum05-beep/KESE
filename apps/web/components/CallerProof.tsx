@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { ApiState, ProofDTO } from "@/lib/types";
 import { ago, callerStats, formatMon, sameCaller, type CallerStats } from "@/lib/view";
 import { AddressLink } from "./AddressLink";
@@ -10,6 +10,7 @@ interface Props {
   addresses: ApiState["addresses"];
   proof: ProofDTO | null;
   proofError: string | null;
+  puppetHomeRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -17,7 +18,7 @@ interface Props {
  * Counts and "last seen" come only from kurtar() transactions read on-chain (tx.from).
  * The keeper writes no heartbeat, so its liveness is never claimed: without a transaction it is "bilinmiyor".
  */
-export function CallerProof({ chainId, addresses, proof, proofError }: Props) {
+export function CallerProof({ chainId, addresses, proof, proofError, puppetHomeRef }: Props) {
   const same = sameCaller(addresses);
   const now = proof ? Number(proof.latestTime) : null;
   const manual = callerStats(proof, addresses.demo);
@@ -45,6 +46,7 @@ export function CallerProof({ chainId, addresses, proof, proofError }: Props) {
         stats={manual}
         now={now}
       />
+      <div className="kukla-home" ref={puppetHomeRef} aria-hidden="true" />
       <CallerRow
         icon={<LanternIcon />}
         title="Bekçi"

@@ -1,6 +1,7 @@
 import { decision, ELIGIBLE } from "@kese/shared/reasons";
 import { formatFixed, formatHf, formatTusd } from "@kese/shared/format";
-import { MEMBER_LABELS, type MemberName } from "@kese/shared/members";
+import type { MemberName } from "@kese/shared/members";
+import { DISPLAY_NAME as MEMBER_LABELS } from "./names";
 import { repaymentDue } from "@kese/shared/math";
 import type { ApiState, EventDTO, MemberDTO, PreviewDTO, ProofDTO } from "./types";
 
@@ -141,6 +142,37 @@ export function lastRescue(m: MemberDTO, events: EventDTO[]): Rescued | null {
     if (e?.kind === "rescued" && e.member.toLowerCase() === a) return e;
   }
   return null;
+}
+
+export function lastRepaid(m: MemberDTO, events: EventDTO[]): Extract<EventDTO, { kind: "repaid" }> | null {
+  const a = m.address.toLowerCase();
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e?.kind === "repaid" && e.member.toLowerCase() === a) return e;
+  }
+  return null;
+}
+
+/**
+ * What the keeper puppet says about a member: the member's real tara() decision in plain Turkish.
+ * Never invents a number; uses the treasury the contract compared (see previewTreasury).
+ */
+export function puppetSpeech(m: MemberDTO, preview: PreviewDTO | null, k0: string, treasury: string): string {
+  const name = MEMBER_LABELS[m.name as MemberName];
+  if (preview === null) return `Fiyat bayat; sözleşme şu an kimseyi değerlendirmiyor. ${name} için karar yok.`;
+  const p = previewEntry(m, preview);
+  if (p) {
+    if (p.reason === ELIGIBLE) return `Sıra ${name} için geldi: sözleşme kese açılınca ${formatTusd(p.amount)} tUSD verecek. Henüz işlem değil.`;
+    const atEval = previewTreasury(preview, treasury).get(m.address.toLowerCase()) ?? BigInt(treasury);
+    if (p.reason === 4) {
+      return `${name} için seçim benim değil. Sözleşme diyor ki: tekrar eşiği. Kasa ${formatTusd(atEval)}, gereken ${formatTusd(BigInt(k0) / 2n)}.`;
+    }
+    return `${name} için seçim benim değil. Sözleşme diyor ki: ${decision(p.reason).label}.`;
+  }
+  if (m.record.open) {
+    return `${name} destek aldı; yeni yardımdan önce ${formatTusd(repaymentDue(BigInt(m.record.amount)))} tUSD geri ödemeli.`;
+  }
+  return `${name} şu an tara() listesinde değil: HF ${formatHf(m.hf)} (${BAND_LABEL[hfBand(m.hf)]}).`;
 }
 
 export interface CallerStats {

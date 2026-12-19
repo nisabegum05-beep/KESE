@@ -1,5 +1,4 @@
 import { KilimBand } from "./icons";
-import { Logo } from "./Logo";
 
 /** First load: nothing read from the chain yet. */
 export function LoadingScreen() {
@@ -7,7 +6,8 @@ export function LoadingScreen() {
     <main className="screen">
       <KilimBand />
       <div className="screen-body">
-        <Logo size={64} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/kese-logo.png" alt="KESE" width={263} height={92} />
         <p className="screen-title">Zincirden okunuyor…</p>
         <p className="muted">Monad testnet durumu ve işlem kayıtları alınıyor.</p>
       </div>
@@ -22,7 +22,8 @@ export function ErrorScreen({ error, onRetry }: { error: string; onRetry: () => 
     <main className="screen">
       <KilimBand />
       <div className="screen-body">
-        <Logo size={64} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/kese-logo.png" alt="KESE" width={263} height={92} />
         <p className="screen-title">Zincire bağlanılamadı</p>
         <p className="muted mono">{error}</p>
         <button className="btn primary" onClick={onRetry}>
