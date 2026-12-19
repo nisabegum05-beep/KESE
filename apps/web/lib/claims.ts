@@ -1,6 +1,9 @@
 export const claims = {
   a:"Monad testnet’te çalışıyor",
   b:"Kararı sözleşme verir",
+  c:"Teminat satılmadı",
+  d:"Borç gerçekten azaldı",
+  e:"Kasa hesabı tutuyor",
   f:"Bekçi ayrı adres",
 };
 export type Claim = keyof typeof claims;

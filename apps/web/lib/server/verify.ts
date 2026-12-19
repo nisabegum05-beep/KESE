@@ -1,6 +1,9 @@
 import "server-only";
 import {createPublicClient,fallback,http,getAbiItem,parseEventLogs} from "viem";
-import {keseAbi} from "@kese/shared/abi";
+import {formatFixed,formatTusd} from "@kese/shared/format";
+import {memberNameOf} from "@kese/shared/deployment";
+import {MEMBER_LABELS} from "@kese/shared/members";
+import {keseAbi,lendingPoolAbi} from "@kese/shared/abi";
 import {chainFor,addressUrl,txUrl} from "@kese/shared/chains";
 import {loadRootEnv} from "@kese/shared/env";
 import {loadDeployment} from "@kese/shared/deployment";
@@ -37,6 +40,46 @@ export async function verify(id:Claim):Promise<Evidence> {
   const hashes=[...new Set(storedEvents(dep).filter(e=>e.blockNumber<=blockNumber).map(e=>e.txHash))];
   const receipts=(await Promise.all(hashes.map(hash=>client.getTransactionReceipt({hash})))).filter(r=>r.status==="success" && r.blockNumber<=blockNumber);
   const logs=receipts.flatMap(r=>r.logs.filter(l=>l.address.toLowerCase()===dep.kese.toLowerCase()));
+  if(id==="c" || id==="d" || id==="e"){
+    const helps=parseEventLogs({abi:keseAbi,eventName:"Yardim",logs});
+    const count=await read("kayitSayaci");
+    if(BigInt(new Set(helps.map(h=>h.args.kayitNo)).size)!==count)throw new Error("Eksik yardım kaydı");
+    const name=(addr:string)=>{const key=memberNameOf(dep,addr);return key?MEMBER_LABELS[key]:addr;};
+    const link=(hash:string)=>{const url=txUrl(chainId,hash);if(url && !links.some(l=>l.url===url))links.push({label:`İşlem ${hash.slice(0,8)} ↗`,url});};
+    if(id==="e"){
+      const repays=parseEventLogs({abi:keseAbi,eventName:"Odendi",logs});
+      const [open,members,active,k0,cash]=await Promise.all([read("acikSayisi"),read("uyeSayisi"),read("aktifSayisi"),read("K0"),read("kasa")]);
+      if(BigInt(repays.length)!==count-open-(members-active))throw new Error("Eksik geri ödeme kaydı");
+      let balance=k0;
+      lines.push(`Başlangıç K0: ${formatTusd(k0)} tUSD`);
+      const entries=[
+        ...helps.map(h=>({log:h,delta:-(h.args.r+h.args.bahsis),text:`${name(h.args.uye)}: −${formatTusd(h.args.r)} yardım −${formatTusd(h.args.bahsis)} bahşiş`})),
+        ...repays.map(r=>({log:r,delta:r.args.tutar,text:`${name(r.args.uye)}: +${formatTusd(r.args.tutar)} geri ödeme`})),
+      ].sort((a,b)=>Number(a.log.blockNumber-b.log.blockNumber)||a.log.logIndex-b.log.logIndex);
+      for(const item of entries){balance+=item.delta;lines.push(`${item.text} → ${formatTusd(balance)} tUSD`);link(item.log.transactionHash);}
+      lines.push(`Hesaplanan ${formatTusd(balance)} · zincirdeki kasa ${formatTusd(cash)} tUSD`);
+      return result(balance===cash);
+    }
+    if(!helps.length){lines.push("Henüz Yardım olayı yok.");return result(false);}
+    const pool=await client.readContract({address:dep.kese,abi:keseAbi,functionName:"havuz",blockNumber});
+    let ok=true;
+    if(id==="c"){
+      const amounts=await Promise.all(helps.map(h=>client.readContract({address:pool,abi:lendingPoolAbi,functionName:"teminat",args:[h.args.uye],blockNumber})));
+      helps.forEach((h,i)=>{
+        const same=h.args.teminat===amounts[i];
+        lines.push(`${same?"✓":"✗"} ${name(h.args.uye)} · olay ${formatFixed(h.args.teminat,18,2,18)} · şimdi ${formatFixed(amounts[i]!,18,2,18)} WMON`);
+        link(h.transactionHash);ok=ok && same;
+      });
+    }else{
+      const payments=parseEventLogs({abi:lendingPoolAbi,eventName:"Geriodendi",logs:receipts.flatMap(r=>r.logs.filter(l=>l.address.toLowerCase()===pool.toLowerCase()))});
+      for(const h of helps){
+        const i=payments.findIndex(p=>p.transactionHash===h.transactionHash && p.args.odeyen.toLowerCase()===dep.kese.toLowerCase() && p.args.kullanici.toLowerCase()===h.args.uye.toLowerCase() && p.args.tutar===h.args.r);
+        const payment=i>=0?payments.splice(i,1)[0]:undefined;
+        lines.push(`${payment?"✓":"✗"} ${name(h.args.uye)} · R ${formatTusd(h.args.r)} · havuz ödemesi ${payment?formatTusd(payment.args.tutar)+" tUSD":"eşleşmedi"}`);link(h.transactionHash);ok=ok && !!payment;
+      }
+    }
+    return result(ok);
+  }
   const rounds=parseEventLogs({abi:keseAbi,eventName:"TurBasladi",logs});
   const total=await read("tur");
   if(BigInt(new Set(rounds.map(r=>r.args.tur)).size)!==total)throw new Error("Makbuz dizini tüm turları kapsamıyor.");
