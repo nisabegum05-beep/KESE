@@ -434,3 +434,14 @@ h1, h2, h3 { font-family: var(--font-serif), Georgia, serif; margin: 0; }
 @media(max-width:950px){.story-stage{grid-template-columns:1fr}.story-top{height:auto;padding:12px 0;gap:8px;flex-wrap:wrap}.story-top img{width:95px}.story-foot{flex-wrap:wrap}.story-stage{gap:18px}.story-member{padding:12px}.story-pouch{min-height:240px}}
 .proof-list article{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.proof-list h3{font-size:20px}.proof-list article p{margin:4px 0}.proof-list .verify-btn{background:#f0e4d0;border-radius:8px;padding:7px 12px;font:600 14px var(--font-sans)}.proof-list article>div{margin-top:10px}.proof-list small,.proof-context{color:var(--ink-2)}.proof-list{color:var(--ink)}.proof-list a{margin-right:6px}
 .verify-all{display:flex;align-items:center;justify-content:space-between;padding:12px 0 18px}
+
+/* Site background: the supplied kilim, turned cream and faded. The colour is removed with a filter so
+   only the pattern shows; cards and panels keep their own opaque backgrounds for legibility. */
+html { background: #f7f0e1; }
+body, .story { background: transparent; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url("/kilim-bg.jpg") center top / 640px auto repeat;
+  filter: grayscale(1) sepia(.55) contrast(1.15) brightness(1.08);
+  opacity: .10;
+}
