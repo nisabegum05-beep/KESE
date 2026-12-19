@@ -16,7 +16,6 @@ import { HistoryCard, type HistoryExample } from "./HistoryCard";
 import { KeseMerkez } from "./KeseMerkez";
 import { KilimBand } from "./icons";
 import { MemberCard } from "./MemberCard";
-import { PreviewBox } from "./PreviewBox";
 import { ErrorScreen, LoadingScreen } from "./StateScreens";
 import { IntroStrip, TopBar } from "./TopBar";
 
@@ -102,7 +101,6 @@ export function Dashboard({ history }: { history: HistoryExample }) {
         <section className="col center" aria-label="Kese">
           <KeseMerkez chainId={chainId} s={s} events={events} addresses={addresses} now={now} tx={tx} />
           <ActionPanel chainId={chainId} s={s} tx={tx} run={(a, m) => void run(a, m)} />
-          <PreviewBox s={s} members={s.members} />
         </section>
 
         <section className="col" aria-label="Çağıranlar">

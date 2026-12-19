@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { formatPrice8, formatTusd } from "@kese/shared/format";
 import type { ApiState, EventDTO, StateDTO, TxPhase } from "@/lib/types";
 import { ago, callerKind, nameOf, pct } from "@/lib/view";
+import { PreviewBox } from "./PreviewBox";
 import { TxLink } from "./TxLink";
 
 /** Flat kilim-patterned pouch. The pattern stays on the body rim; the treasury panel above it is opaque. */
 function PouchSvg() {
   return (
-    <svg className="pouch-svg" viewBox="0 0 400 420" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+    <svg className="pouch-svg" viewBox="0 0 400 420" aria-hidden="true" preserveAspectRatio="none">
       <defs>
         <pattern id="kilimP" width="36" height="36" patternUnits="userSpaceOnUse">
           <rect width="36" height="36" fill="#a8322a" />
@@ -19,21 +20,10 @@ function PouchSvg() {
           <path d="M0 0l6 0-6 6zM36 0l-6 0 6 6zM0 36l6 0-6-6zM36 36l-6 0 6-6z" fill="#c89b2c" />
         </pattern>
       </defs>
-      {/* neck ruffle */}
-      <path d="M130 52c15-30 125-30 140 0l-18 52H148z" fill="url(#kilimP)" stroke="#2b1a12" strokeWidth="3" />
-      {/* body */}
-      <path
-        d="M150 100C60 140 22 250 46 330c22 72 286 72 308 0 24-80-14-190-104-230z"
-        fill="url(#kilimP)"
-        stroke="#2b1a12"
-        strokeWidth="3"
-      />
-      {/* drawstring with tassels */}
-      <path d="M140 102c40 14 80 14 120 0" fill="none" stroke="#e8d2a8" strokeWidth="7" strokeLinecap="round" />
-      <path d="M140 102c40 14 80 14 120 0" fill="none" stroke="#2b1a12" strokeWidth="1.5" strokeDasharray="4 5" />
-      <path d="M150 106c-30 18-50 40-62 70M250 106c30 18 50 40 62 70" fill="none" stroke="#e8d2a8" strokeWidth="4" strokeLinecap="round" />
-      <path d="M80 170l16 4-6 34-12-2z" fill="#b8652f" stroke="#2b1a12" strokeWidth="1.5" />
-      <path d="M320 170l-16 4 6 34 12-2z" fill="#b8652f" stroke="#2b1a12" strokeWidth="1.5" />
+      <path d="M43 24Q200 8 357 24L347 51C366 96 395 261 385 359Q382 407 200 411Q18 407 15 359C5 261 34 96 53 51Z" fill="#f3e4c8" stroke="#76573f" strokeWidth="1.6" />
+      <path d="M45 27Q200 12 355 27L352 39Q200 24 48 39Z" fill="url(#kilimP)" />
+      <path d="M53 48q-19 2-23 25m317-25q19 2 23 25" fill="none" stroke="#896344" strokeWidth="2" />
+      <path d="m30 69-7 15 10 2zm340 0 7 15-10 2z" fill="#a85436" />
     </svg>
   );
 }
@@ -144,18 +134,7 @@ export function KeseMerkez({ chainId, s, events, addresses, now, tx }: Props) {
 
   return (
     <div className="kese-merkez">
-      <svg className="ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M0 0L10 5L0 10z" fill="#8a6a52" />
-          </marker>
-        </defs>
-        <path d="M22 14C40 2 60 2 78 14" className="ring-path" markerEnd="url(#arrow)" />
-        <path d="M86 34C92 50 92 62 86 74" className="ring-path" markerEnd="url(#arrow)" />
-        <path d="M78 92C60 100 40 100 22 92" className="ring-path" markerEnd="url(#arrow)" />
-        <path d="M14 74C8 62 8 50 14 34" className="ring-path" markerEnd="url(#arrow)" />
-      </svg>
-
+      <div className="event-strip">
       {nodes.map((n) => (
         <div key={n.key} className={`ring-node pos-${n.key} ${n.value ? "on" : "off"} ${glow.has(n.key) ? "glow" : ""}`}>
           <span className="ring-title">{n.title}</span>
@@ -171,6 +150,7 @@ export function KeseMerkez({ chainId, s, events, addresses, now, tx }: Props) {
         </div>
       ))}
 
+      </div>
       <div className="pouch">
         <PouchSvg />
         <div className="pouch-panel">
@@ -187,7 +167,7 @@ export function KeseMerkez({ chainId, s, events, addresses, now, tx }: Props) {
               <span>K0 {formatTusd(k0)}</span>
             </div>
           </div>
-          <p className="hint">Daha önce yardım alan üye, kasa yarı çizginin üstündeyse tekrar yardım alır.</p>
+          <p className="hint">Daha önce yardım alan üye, kasa yarı çizgisinin ({formatTusd(half)} tUSD) üstündeyse tekrar yardım alır.</p>
           <div className="risk-head">
             <span className="eyebrow">Ortak risk · K0×%10</span>
             <span className="num">
@@ -197,6 +177,7 @@ export function KeseMerkez({ chainId, s, events, addresses, now, tx }: Props) {
           <div className="meter">
             <div className="meter-fill red" style={{ width: `${pct(used, budget)}%` }} />
           </div>
+          <PreviewBox s={s} members={s.members} />
         </div>
       </div>
     </div>
