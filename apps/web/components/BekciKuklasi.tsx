@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { MemberName } from "@kese/shared/members";
+import type { Notice } from "@/hooks/useNarration";
 import { TxLink } from "./TxLink";
 
 /**
@@ -14,13 +15,6 @@ import { TxLink } from "./TxLink";
 const W = 126;
 const H = 168;
 
-export interface KeeperRescue {
-  key: string;
-  member: MemberName;
-  text: string;
-  txHash: string;
-}
-
 interface Props {
   chainId: number;
   containerRef: RefObject<HTMLElement | null>;
@@ -28,7 +22,8 @@ interface Props {
   order: MemberName[];
   labels: Record<MemberName, string>;
   speech: (name: MemberName) => string;
-  keeperRescue: KeeperRescue | null;
+  notice?: Notice;
+  onNext: () => void;
 }
 
 type Pos = { x: number; y: number };
@@ -40,7 +35,7 @@ function rectIn(el: Element, container: HTMLElement): DOMRect {
   return new DOMRect(r.left - c.left, r.top - c.top, r.width, r.height);
 }
 
-export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, speech, keeperRescue }: Props) {
+export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, speech, notice, onNext }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Pos | null>(null);
   const [atHome, setAtHome] = useState(true);
@@ -192,35 +187,32 @@ export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, sp
     }
   };
 
-  /* ───────── real keeper receipts only ───────── */
-  const seenKey = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (seenKey.current === undefined) {
-      seenKey.current = keeperRescue?.key ?? null; // receipts already on screen at load do not trigger a walk
-      return;
-    }
-    if (!keeperRescue || keeperRescue.key === seenKey.current) return;
-    seenKey.current = keeperRescue.key;
-    let cancelled = false;
-    void (async () => {
-      const spot = cardSpot(keeperRescue.member);
-      if (!spot) return;
+    if (!notice || dragging || bubble?.closable) return;
+    const container = containerRef.current;
+    const target = notice.target === "price"
+      ? container?.querySelector(".pos-price")
+      : container?.querySelector(`[data-member="${notice.target}"]`);
+    if (!container || !target) return;
+    const rect = rectIn(target, container);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!still) {
       setAtHome(false);
-      setBubble(null);
-      await moveTo(spot, 1400);
-      if (cancelled) return;
+      setPos({ x: rect.right - W - 8, y: Math.max(0, rect.top + (rect.height - H) / 2) });
+    }
+    const show = setTimeout(() => {
       setRaised(true);
-      setBubble({ text: keeperRescue.text, txHash: keeperRescue.txHash, closable: false });
-      setTimeout(() => {
-        setRaised(false);
-        void goHome();
-      }, 3000);
-    })();
+      setBubble({ text: notice.text, txHash: notice.txHash, closable:false });
+    }, still ? 0 : 800);
+    const finish = setTimeout(onNext, still ? 4000 : 4800);
     return () => {
-      cancelled = true;
+      clearTimeout(show);
+      clearTimeout(finish);
+      setRaised(false);
+      setBubble(null);
+      setAtHome(true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keeperRescue?.key]);
+  }, [notice, dragging, bubble?.closable === true, containerRef, onNext]);
 
   if (!pos) return null;
 
@@ -242,14 +234,15 @@ export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, sp
       </div>
 
       {bubble ? (
-        <div className="kukla-bubble" style={{ left: Math.max(8, pos.x - 250), top: Math.max(8, pos.y - 8) }} role="status">
+        <div className="kukla-bubble" onClick={() => bubble.closable ? void goHome() : onNext()} style={{ left: Math.max(8, pos.x - 250), top: Math.max(8, pos.y - 8) }} role="status">
           <span>{bubble.text}</span>
           {bubble.txHash ? (
             <>
               {" "}
-              <TxLink chainId={chainId} hash={bubble.txHash} compact />
+              <TxLink chainId={chainId} hash={bubble.txHash} label="İşlem" compact />
             </>
           ) : null}
+          {!bubble.closable && <button className="bubble-close" aria-label="Sonraki olaya geç">›</button>}
           {bubble.closable ? (
             <button className="bubble-close" onClick={() => void goHome()} aria-label="Kuklayı yerine gönder">
               ×

@@ -45,6 +45,7 @@ export function CallerProof({ chainId, addresses, proof, proofError, puppetHomeR
         address={addresses.demo}
         balance={proof?.balances.demo ?? null}
         stats={manual}
+        known={!!proof && proof.rounds.every(r => r.from !== null)}
         now={now}
       />
       <div className="kukla-home" ref={puppetHomeRef} aria-hidden="true" />
@@ -58,6 +59,7 @@ export function CallerProof({ chainId, addresses, proof, proofError, puppetHomeR
         address={addresses.bekci}
         balance={proof?.balances.bekci ?? null}
         stats={keeper}
+        known={!!proof && proof.rounds.every(r => r.from !== null)}
         now={now}
       />
 
@@ -67,6 +69,7 @@ export function CallerProof({ chainId, addresses, proof, proofError, puppetHomeR
 
       <div className="keeper-state">
         <span className="eyebrow">Bekçi durumu</span>
+        <strong>bilinmiyor</strong>
         {keeper.last ? (
           <span>
             Son görülme: blok <span className="num">{keeper.last.blockNumber}</span>
@@ -75,8 +78,8 @@ export function CallerProof({ chainId, addresses, proof, proofError, puppetHomeR
           </span>
         ) : (
           <span>
-            <strong>bilinmiyor</strong>
-            <span className="muted"> · bu sahnede bekçiden gelen işlem yok</span>
+
+            <span className="muted"> · kalp atışı kaydı yok</span>
           </span>
         )}
       </div>
@@ -94,10 +97,11 @@ interface RowProps {
   address: string;
   balance: string | null;
   stats: CallerStats;
+  known: boolean;
   now: number | null;
 }
 
-function CallerRow({ icon, title, sub, kind, chainId, address, balance, stats, now }: RowProps) {
+function CallerRow({ icon, title, sub, kind, chainId, address, balance, stats, known, now }: RowProps) {
   return (
     <div className={`caller-row ${kind}`}>
       <div className="caller-icon">{icon}</div>
@@ -109,7 +113,7 @@ function CallerRow({ icon, title, sub, kind, chainId, address, balance, stats, n
           <AddressLink chainId={chainId} address={address} />
           <span className="num">{balance === null ? "—" : `${formatMon(balance)} MON`}</span>
           <span>
-            kurtar(): <strong className="num">{stats.rounds}</strong>
+            kurtar(): <strong className="num">{known ? stats.rounds : "—"}</strong>
           </span>
         </div>
         <div className="caller-last">
@@ -119,7 +123,7 @@ function CallerRow({ icon, title, sub, kind, chainId, address, balance, stats, n
               {stats.last.time && now ? <span className="muted"> · {ago(now - Number(stats.last.time))}</span> : null}
             </>
           ) : (
-            <span className="muted">Bu sahnede kurtar() göndermedi</span>
+            <span className="muted">{known ? "Bu sahnede kurtar() göndermedi" : "İmzacı verisi eksik"}</span>
           )}
         </div>
       </div>

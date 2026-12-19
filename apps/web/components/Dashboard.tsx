@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
-import { formatHf, formatTusd } from "@kese/shared/format";
+import { useCallback, useRef } from "react";
+import { useNarration } from "@/hooks/useNarration";
 import { MEMBER_NAMES, type MemberName } from "@kese/shared/members";
 import { useKese } from "@/hooks/useKese";
 import { useProof } from "@/hooks/useProof";
 import { DISPLAY_NAME } from "@/lib/names";
-import type { EventDTO } from "@/lib/types";
 import { callerKind, lastRepaid, lastRescue, memberChip, puppetSpeech } from "@/lib/view";
 import { ActionPanel } from "./ActionPanel";
-import { BekciKuklasi, type KeeperRescue } from "./BekciKuklasi";
+import { BekciKuklasi } from "./BekciKuklasi";
 import { CallerProof } from "./CallerProof";
 import { DecisionFeed } from "./DecisionFeed";
 import { HistoryCard, type HistoryExample } from "./HistoryCard";
@@ -30,21 +29,7 @@ export function Dashboard({ history }: { history: HistoryExample }) {
   const pageRef = useRef<HTMLElement>(null);
   const homeRef = useRef<HTMLDivElement>(null);
 
-  // Latest Yardım event signed by the keeper address (deployment record), if any.
-  const keeperRescue = useMemo<KeeperRescue | null>(() => {
-    if (!data) return null;
-    const ev = [...data.events]
-      .reverse()
-      .find((e): e is Extract<EventDTO, { kind: "rescued" }> => e.kind === "rescued" && callerKind(e.caller, data.addresses) === "keeper");
-    const m = ev && data.state.members.find((x) => x.address.toLowerCase() === ev.member.toLowerCase());
-    if (!ev || !m) return null;
-    return {
-      key: `${ev.txHash}:${ev.logIndex}`,
-      member: m.name,
-      text: `Kurtar() gönderdim · ${DISPLAY_NAME[m.name]} ${formatTusd(ev.amount)} tUSD · HF ${formatHf(ev.hfBefore)} → ${formatHf(ev.hfAfter)}`,
-      txHash: ev.txHash,
-    };
-  }, [data]);
+  const { notice, next } = useNarration(data, tx);
 
   const speech = useCallback(
     (name: MemberName) => {
@@ -125,7 +110,8 @@ export function Dashboard({ history }: { history: HistoryExample }) {
         order={[...MEMBER_NAMES]}
         labels={DISPLAY_NAME}
         speech={speech}
-        keeperRescue={keeperRescue}
+        notice={notice}
+        onNext={next}
       />
     </main>
   );
