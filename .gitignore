@@ -9,8 +9,8 @@ contracts/broadcast/*/31337/
 contracts/broadcast/**/dry-run/
 # node
 node_modules/
-web/.next/
-web/out/
+apps/web/.next/
+apps/web/out/
 *.log
 .DS_Store
 contracts/deployments/31337.json
@@ -20,3 +20,4 @@ contracts/broadcast/**/run-[0-9]*.json
 node_modules/
 *.tsbuildinfo
 next-env.d.ts
+.kese-events-*.json

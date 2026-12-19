@@ -74,3 +74,26 @@ describe("network labels", () => {
     expect(txUrl(10143, "0xabc")).toBe("https://testnet.monadscan.com/tx/0xabc");
   });
 });
+
+import { parseFixed, repaymentDue, requiredPrincipal, keeperTip } from "../src/math";
+
+describe("math mirrors Kese.sol", () => {
+  it("reproduces §5 and stress amounts", () => {
+    expect(requiredPrincipal(1_020000000000000000n, 1_100_000000n)).toBe(80_000000n);
+    expect(requiredPrincipal(1_030000000000000000n, 1_100_000000n)).toBe(70_000000n);
+    expect(requiredPrincipal(1_040000000000000000n, 1_650_000000n)).toBe(90_000000n);
+    expect(requiredPrincipal(1_040000000000000000n, 1_980_000000n)).toBe(108_000000n);
+    expect(requiredPrincipal(1_030000000000000000n, 1_980_000000n)).toBe(126_000000n);
+    expect(requiredPrincipal(1_020000000000000000n, 1_000_000000n)).toBe(72_727273n);
+    expect(requiredPrincipal(1_040000000000000000n, 2_000_000000n)).toBe(109_090910n);
+    expect(requiredPrincipal(1_100000000000000000n, 1_000_000000n)).toBe(0n);
+    expect(keeperTip(90_000000n)).toBe(450000n);
+    expect(repaymentDue(90_000000n)).toBe(90_900000n);
+  });
+
+  it("reproduces the historical Neverland example from the recorded data", () => {
+    const debt = parseFixed("1752.598677", 6);
+    expect(requiredPrincipal(1020508533565179813n, debt)).toBe(126_665087n);
+    expect(parseFixed(1752.598677, 6)).toBe(1_752_598677n);
+  });
+});

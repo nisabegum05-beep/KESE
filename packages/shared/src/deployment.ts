@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Address } from "viem";
+import { MEMBER_NAMES, type MemberName } from "./members";
 
 /** Shape written by contracts/script/Sahne.s.sol to contracts/deployments/<chainId>.json. */
 export interface Deployment {
@@ -18,10 +19,7 @@ export interface Deployment {
   mehmet: Address;
 }
 
-export const MEMBER_NAMES = ["ayse", "zeynep", "mehmet"] as const;
-export type MemberName = (typeof MEMBER_NAMES)[number];
-
-export const MEMBER_LABELS: Record<MemberName, string> = { ayse: "Ayşe", zeynep: "Zeynep", mehmet: "Mehmet" };
+export { MEMBER_NAMES, MEMBER_LABELS, type MemberName } from "./members";
 
 /**
  * Loads the deployment manifest. Node-only (web server routes and keeper).
