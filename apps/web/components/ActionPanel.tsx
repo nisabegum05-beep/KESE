@@ -40,8 +40,8 @@ export function ActionPanel({ chainId, s, tx, run }: Props) {
         <button className="btn primary" disabled={busy} onClick={() => run("rescue")}>
           {pendingOn("rescue") ? "makbuz bekleniyor…" : "KESEYİ AÇ"}
         </button>
-        <button className="btn ghost" disabled={busy || payer === null} onClick={() => payer && run("repay", payer.name)}>
-          {pendingOn("repay") ? "makbuz bekleniyor…" : payLabel}
+        <button className="btn ghost" title={payLabel} disabled={busy || payer === null} onClick={() => payer && run("repay", payer.name)}>
+          {pendingOn("repay") ? "makbuz bekleniyor…" : "Öde"}
         </button>
       </div>
       <div className={`txstatus ${tx.phase}`} aria-live="polite">

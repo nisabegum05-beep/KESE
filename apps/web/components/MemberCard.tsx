@@ -16,12 +16,9 @@ interface Props {
   rescueCaller: CallerKind | null;
   repaid: Extract<EventDTO, { kind: "repaid" }> | null;
   now: number;
-  busy: boolean;
-  repaying: boolean;
-  onRepay: () => void;
 }
 
-function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, repaid, now, busy, repaying, onRepay }: Props) {
+function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, repaid, now }: Props) {
   const band = hfBand(m.hf);
   const used = BigInt(m.usedAllowance);
   const due = m.record.open ? repaymentDue(BigInt(m.record.amount)) : 0n;
@@ -101,14 +98,6 @@ function MemberCardImpl({ chainId, member: m, chip, rescue, rescueCaller, repaid
               Vade <strong>{dueIn(m.record.dueAt, now)}</strong>
             </span>
             {canPay ? null : <span className="nofunds">bakiye yetmiyor</span>}
-            <button
-              className="btn small"
-              onClick={onRepay}
-              disabled={busy || !canPay}
-              title={canPay ? undefined : `Cüzdan bakiyesi ${formatTusd(m.walletTusd)} tUSD, yetmiyor`}
-            >
-              {repaying ? "makbuz bekleniyor…" : "Öde"}
-            </button>
           </div>
         ) : null}
         {!m.record.open && repaid ? (

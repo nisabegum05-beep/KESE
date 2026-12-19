@@ -94,9 +94,6 @@ export function Dashboard({ history }: { history: HistoryExample }) {
                 rescueCaller={rescue ? callerKind(rescue.caller, addresses) : null}
                 repaid={lastRepaid(m, events)}
                 now={now}
-                busy={busy}
-                repaying={busy && tx.action === "repay" && tx.member === m.name}
-                onRepay={() => void run("repay", m.name)}
               />
             );
           })}
