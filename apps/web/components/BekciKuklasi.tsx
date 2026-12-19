@@ -130,8 +130,8 @@ export function BekciKuklasi({ chainId, containerRef, homeRef, order, labels, sp
       {bubble && (
         <div className="kukla-bubble" style={{left:Math.max(8,position.x-240),top:Math.max(8,position.y-6)}}
           onClick={close} role="status">
-          {bubble}{" "}
-          {!inspect && watch && <TxLink chainId={chainId} hash={watch.txHash} compact label="İşlem" />}
+          <span className="speech-copy" title={bubble}>{bubble}{" "}
+          {!inspect && watch && <TxLink chainId={chainId} hash={watch.txHash} compact label="İşlem" />}</span>
           <button className="bubble-close" aria-label={inspect ? "Yerine dön" : "Sonraki olaya geç"}>×</button>
         </div>
       )}

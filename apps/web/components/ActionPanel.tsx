@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { createPublicClient, http, type Hash } from "viem";
+import { chainFor } from "@kese/shared/chains";
 import { formatTusd } from "@kese/shared/format";
 import type { MemberName } from "@kese/shared/members";
 import { repaymentDue } from "@kese/shared/math";
@@ -21,6 +24,15 @@ interface Props {
 
 /** Three demo controls, each shown once. Every press sends one real testnet transaction and waits for its receipt. */
 export function ActionPanel({ chainId, s, tx, run }: Props) {
+  const hash=tx.phase==="confirmed"?tx.hash:undefined;
+  const [receipt,setReceipt]=useState<{hash:string;block:bigint}|null>(null);
+  useEffect(()=>{
+    if(!hash)return;
+    let active=true;
+    const client=createPublicClient({chain:chainFor(chainId),transport:http()});
+    void client.getTransactionReceipt({hash:hash as Hash}).then(r=>{if(active && r.status==="success")setReceipt({hash,block:r.blockNumber});}).catch(()=>{});
+    return ()=>{active=false};
+  },[hash,chainId]);
   const busy = tx.phase === "pending";
   const pendingOn = (a: ActionName) => busy && tx.action === a;
   const open = s.members.filter((m) => m.record.open);
@@ -45,12 +57,12 @@ export function ActionPanel({ chainId, s, tx, run }: Props) {
         </button>
       </div>
       <div className={`txstatus ${tx.phase}`} aria-live="polite">
-        {tx.phase === "idle" ? "Hazır. Her düğme Monad testnet'e tek bir işlem gönderir." : null}
-        {tx.phase === "pending" ? "İşlem gönderildi, makbuz bekleniyor…" : null}
+        {tx.phase === "idle" ? null : null}
+        {tx.phase === "pending" ? "İstek gönderildi → makbuz bekleniyor…" : null}
         {tx.phase === "failed" ? `İşlem başarısız: ${tx.error}` : null}
         {tx.phase === "confirmed" ? (
           <>
-            Makbuz geldi · {DONE_TEXT[tx.action]} · <TxLink chainId={chainId} hash={tx.hash} />
+            ✓ {DONE_TEXT[tx.action]} · {receipt?.hash === tx.hash ? `blok ${receipt.block}` : "makbuz onaylandı"} · <TxLink chainId={chainId} hash={tx.hash} />
           </>
         ) : null}
       </div>
