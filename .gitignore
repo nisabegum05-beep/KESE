@@ -17,3 +17,6 @@ contracts/deployments/31337.json
 __pycache__/
 contracts/broadcast/**/run-[0-9]*.json
 .vscode/
+node_modules/
+*.tsbuildinfo
+next-env.d.ts

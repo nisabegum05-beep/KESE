@@ -1,0 +1,16 @@
+{
+  "name": "kese",
+  "private": true,
+  "description": "KESE — mutual debt-support pool on Monad testnet",
+  "workspaces": ["packages/shared", "services/keeper", "apps/web"],
+  "scripts": {
+    "abi": "node scripts/gen-abi.mjs",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build -w apps/web",
+    "dev": "npm run dev -w apps/web",
+    "keeper": "npm run start -w services/keeper",
+    "test:contracts": "cd contracts && forge test"
+  },
+  "engines": { "node": ">=20" }
+}
